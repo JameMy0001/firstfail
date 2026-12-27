@@ -1,0 +1,150 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import {
+  addWorktree,
+  addedLines,
+  changedFiles,
+  defaultBase,
+  linkEnvDirs,
+  readAt,
+  removeWorktree,
+  resolveRange,
+} from './git.js';
+import { isTestFile, isTestSupportFile } from './files.js';
+import { identifyChangedCases } from './changed.js';
+import { adapters } from './runners/index.js';
+import { detectRunner, runnerFromCommand } from './runners/detect.js';
+import { aggregateVerdict, classifyCase } from './verdict.js';
+import { runTests } from './exec.js';
+import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
+
+export interface CheckOptions {
+  cwd: string;
+  base?: string;
+  head?: string;
+  testCmd?: string;
+  allowImport?: boolean;
+  ifNoTests?: 'pass' | 'fail';
+  timeoutMs?: number;
+}
+
+function errorResult(reason: string, baseSha: string, headSha: string): VerdictResult {
+  return { verdict: 'ERROR', exitCode: 2, reason, baseSha, headSha, cases: [] };
+}
+
+function resolveOutcome(report: RunnerReport, file: string, name: string, side: 'base' | 'head'): OutcomeKind | 'MISSING' {
+  const fileError = report.fileErrors.find((e) => e.file === file);
+  if (side === 'head' && fileError) return 'LOAD_ERROR';
+  const hit = report.cases.find((c) => c.file === file && c.name === name);
+  if (hit) return hit.outcome.kind;
+  if (fileError) return 'LOAD_ERROR';
+  return 'MISSING';
+}
+
+function reasonFor(cases: CaseVerdict[]): string {
+  if (cases.length === 0) return 'no changed test cases';
+  const counts = new Map<TestStatus, number>();
+  for (const c of cases) counts.set(c.status, (counts.get(c.status) ?? 0) + 1);
+  const parts = [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([status, n]) => `${n} ${status}`);
+  return `${cases.length} changed test(s): ${parts.join(', ')}`;
+}
+
+export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
+  const cwd = opts.cwd;
+  const allowImport = opts.allowImport ?? false;
+  const ifNoTests = opts.ifNoTests ?? 'fail';
+
+  let baseSha: string;
+  let headSha: string;
+  try {
+    const base = opts.base ?? (await defaultBase(cwd));
+    const range = await resolveRange(cwd, base, opts.head ?? 'HEAD');
+    baseSha = range.baseSha;
+    headSha = range.headSha;
+  } catch (e) {
+    return errorResult(e instanceof Error ? e.message : String(e), '', '');
+  }
+
+  const fail = (reason: string): VerdictResult => errorResult(reason, baseSha, headSha);
+
+  try {
+    const changed = await changedFiles(cwd, baseSha, headSha);
+    const relevant = changed.filter((f) => f.status === 'added' || f.status === 'modified');
+    const testFiles = relevant.filter((f) => isTestFile(f.path));
+    const support = relevant.filter((f) => isTestSupportFile(f.path));
+
+    if (testFiles.length === 0) {
+      const agg = aggregateVerdict([], { allowImport, ifNoTests });
+      return { ...agg, reason: 'no test files changed', baseSha, headSha, cases: [] };
+    }
+
+    const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
+    const runnerId = command ? runnerFromCommand(command) : null;
+    if (!command || !runnerId) {
+      return fail('cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd');
+    }
+    const adapter = adapters[runnerId];
+    const testPaths = testFiles.map((f) => f.path);
+
+    const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
+    const baseDir = join(tempRoot, 'base');
+    const headDir = join(tempRoot, 'head');
+    try {
+      await addWorktree(cwd, baseSha, baseDir);
+      await addWorktree(cwd, headSha, headDir);
+      await linkEnvDirs(cwd, baseDir);
+      await linkEnvDirs(cwd, headDir);
+
+      for (const f of support) {
+        const content = await readAt(cwd, headSha, f.path);
+        const dest = join(baseDir, f.path);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, content);
+      }
+
+      const baseRun = await runTests({
+        command, adapter, testFiles: testPaths, cwd: baseDir,
+        reportPath: join(tempRoot, 'base-report.json'), timeoutMs: opts.timeoutMs,
+      });
+      const headRun = await runTests({
+        command, adapter, testFiles: testPaths, cwd: headDir,
+        reportPath: join(tempRoot, 'head-report.json'), timeoutMs: opts.timeoutMs,
+      });
+      if (baseRun.infraError) return fail(`base test run failed: ${baseRun.infraError}`);
+      if (headRun.infraError) return fail(`head test run failed: ${headRun.infraError}`);
+
+      const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
+      if (headFileError) {
+        return {
+          verdict: 'BROKEN', exitCode: 1, reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
+          baseSha, headSha, cases: [],
+        };
+      }
+
+      const adds = await addedLines(cwd, baseSha, headSha);
+      const headContents = new Map<string, string>();
+      for (const p of testPaths) headContents.set(p, await readAt(cwd, headSha, p));
+      const { cases: seeds, ambiguous } = identifyChangedCases({
+        runner: runnerId, testFiles, addedLines: adds, headContents, headReport: headRun.report,
+      });
+      if (ambiguous.length > 0) return fail(ambiguous.join('; '));
+
+      const cases: CaseVerdict[] = seeds.map((seed) => {
+        const base = resolveOutcome(baseRun.report, seed.file, seed.name, 'base');
+        const head = resolveOutcome(headRun.report, seed.file, seed.name, 'head');
+        return { ...seed, base, head, status: classifyCase(base, head) };
+      });
+      const agg: { verdict: Verdict; exitCode: 0 | 1 | 2 } = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
+      return { ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
+    } finally {
+      await removeWorktree(cwd, baseDir);
+      await removeWorktree(cwd, headDir);
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e));
+  }
+}
