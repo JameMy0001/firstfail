@@ -111,7 +111,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: YOUR_GITHUB_USER/firstfail@v0.1.0
+      - uses: JameMy0001/firstfail@v0.1.0
         with:
           comment: true
 ```
