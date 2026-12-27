@@ -1,0 +1,92 @@
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { XMLParser } from 'fast-xml-parser';
+import type { CaseResult, FileError, RunnerReport } from '../types.js';
+import type { RunnerAdapter } from './types.js';
+
+type Node = Record<string, unknown>;
+
+function toArray<T>(value: T | T[] | undefined | null): T[] {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+function attr(node: Node | undefined, name: string): string {
+  if (!node) return '';
+  const v = node[`@_${name}`];
+  return v === undefined || v === null ? '' : String(v);
+}
+
+function messageOf(node: unknown): string {
+  if (typeof node === 'string') return node;
+  if (node && typeof node === 'object') {
+    const n = node as Node;
+    if (n['@_message'] !== undefined) return String(n['@_message']);
+    if (n['#text'] !== undefined) return String(n['#text']);
+  }
+  return '';
+}
+
+function fromDottedName(dotted: string): string {
+  if (!dotted) return '';
+  if (dotted.endsWith('.py')) return dotted.replace(/\./g, '/');
+  const parts = dotted.split('.');
+  if (parts.length > 1 && (parts[parts.length - 1].startsWith('__init__'))) parts.pop();
+  return `${parts.join('/')}.py`;
+}
+
+function deriveFile(className: string, name: string): string {
+  if (className) {
+    const parts = className.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 1 && (last.startsWith('__init__') || /^[A-Z]/.test(last))) parts.pop();
+    return `${parts.join('/')}.py`;
+  }
+  return fromDottedName(name);
+}
+
+function resolveFilePath(fileAttr: string, repoDir: string): string {
+  if (!isAbsolute(fileAttr)) return fileAttr.replace(/\\/g, '/');
+  return relative(repoDir, resolve(fileAttr)).replace(/\\/g, '/');
+}
+
+export function parsePytestJunit(xml: string, repoDir: string): RunnerReport {
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
+  const doc = parser.parse(xml) as Node;
+  const suites: Node[] = [];
+  if (doc.testsuites && typeof doc.testsuites === 'object') {
+    suites.push(...toArray((doc.testsuites as Node).testsuite as Node | Node[]));
+  } else if (doc.testsuite) {
+    suites.push(...toArray(doc.testsuite as Node | Node[]));
+  }
+  const cases: CaseResult[] = [];
+  const fileErrors: FileError[] = [];
+  for (const suite of suites) {
+    for (const tc of toArray(suite.testcase as Node | Node[])) {
+      const name = attr(tc, 'name');
+      const fileAttr = attr(tc, 'file');
+      const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(attr(tc, 'classname'), name);
+      if (tc.failure !== undefined) {
+        cases.push({ file, name, outcome: { kind: 'RED', message: messageOf(tc.failure) } });
+      } else if (tc.error !== undefined) {
+        const msg = messageOf(tc.error);
+        if (msg.includes('collection failure')) {
+          fileErrors.push({ file, message: msg });
+        } else {
+          cases.push({ file, name, outcome: { kind: 'LOAD_ERROR', message: msg } });
+        }
+      } else if (tc.skipped !== undefined) {
+        cases.push({ file, name, outcome: { kind: 'SKIP' } });
+      } else {
+        cases.push({ file, name, outcome: { kind: 'PASS' } });
+      }
+    }
+  }
+  return { cases, fileErrors };
+}
+
+export const pytestAdapter: RunnerAdapter = {
+  id: 'pytest',
+  buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, '-q'],
+  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir),
+};
