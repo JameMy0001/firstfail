@@ -1,0 +1,119 @@
+import { execFile } from 'node:child_process';
+import { existsSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ChangedFile } from './types.js';
+
+export class ToolError extends Error {}
+
+export function git(cwd: string, args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
+  return new Promise((resolve) => {
+    execFile('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
+      resolve({ stdout: stdout ?? '', stderr: stderr ?? '', code });
+    });
+  });
+}
+
+async function verifyRef(cwd: string, ref: string): Promise<boolean> {
+  const res = await git(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  return res.code === 0 && res.stdout.trim() !== '';
+}
+
+export async function defaultBase(cwd: string): Promise<string> {
+  for (const candidate of ['origin/main', 'main']) {
+    if (await verifyRef(cwd, candidate)) return candidate;
+  }
+  throw new ToolError('no base branch found; pass --base');
+}
+
+export async function resolveRange(cwd: string, base: string, head: string): Promise<{ baseSha: string; headSha: string }> {
+  if (!(await verifyRef(cwd, base))) throw new ToolError(`cannot resolve base ref: ${base}`);
+  if (!(await verifyRef(cwd, head))) throw new ToolError(`cannot resolve head ref: ${head}`);
+  const mb = await git(cwd, ['merge-base', base, head]);
+  if (mb.code !== 0 || mb.stdout.trim() === '') {
+    throw new ToolError(`no merge base between ${base} and ${head}: ${mb.stderr.trim()}`);
+  }
+  const headRes = await git(cwd, ['rev-parse', head]);
+  if (headRes.code !== 0) throw new ToolError(`cannot resolve head ref: ${head}`);
+  return { baseSha: mb.stdout.trim(), headSha: headRes.stdout.trim() };
+}
+
+export async function changedFiles(cwd: string, baseSha: string, headSha: string): Promise<ChangedFile[]> {
+  const res = await git(cwd, ['diff', '--name-status', '-M', baseSha, headSha]);
+  if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
+  const files: ChangedFile[] = [];
+  for (const line of res.stdout.split('\n')) {
+    if (!line.trim()) continue;
+    const fields = line.split('\t');
+    const code = fields[0];
+    let status: ChangedFile['status'];
+    let path: string;
+    if (code.startsWith('R')) {
+      status = 'renamed';
+      path = fields[fields.length - 1];
+    } else if (code === 'A') {
+      status = 'added';
+      path = fields[1];
+    } else if (code === 'D') {
+      status = 'deleted';
+      path = fields[1];
+    } else {
+      // M, T, C, and anything else with content on both sides
+      status = 'modified';
+      path = fields[1];
+    }
+    files.push({ path, status });
+  }
+  return files;
+}
+
+export async function addedLines(cwd: string, baseSha: string, headSha: string): Promise<Map<string, Set<number>>> {
+  const res = await git(cwd, ['diff', '-U0', '--no-color', '--no-renames', baseSha, headSha]);
+  if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
+  const map = new Map<string, Set<number>>();
+  let current: string | null = null;
+  for (const line of res.stdout.split('\n')) {
+    if (line.startsWith('+++ b/')) {
+      current = line.slice(6);
+      if (!map.has(current)) map.set(current, new Set());
+      continue;
+    }
+    if (line.startsWith('+++ ')) {
+      current = null;
+      continue;
+    }
+    if (!current) continue;
+    const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (!m) continue;
+    const start = Number(m[1]);
+    const count = m[2] === undefined ? 1 : Number(m[2]);
+    for (let i = 0; i < count; i++) map.get(current)!.add(start + i);
+  }
+  return map;
+}
+
+export async function readAt(cwd: string, sha: string, path: string): Promise<string> {
+  const res = await git(cwd, ['show', `${sha}:${path}`]);
+  if (res.code !== 0) throw new ToolError(`cannot read ${path} at ${sha}: ${res.stderr.trim()}`);
+  return res.stdout;
+}
+
+export async function addWorktree(cwd: string, sha: string, dir: string): Promise<void> {
+  const res = await git(cwd, ['worktree', 'add', '--detach', dir, sha]);
+  if (res.code !== 0) throw new ToolError(`git worktree add failed: ${res.stderr.trim()}`);
+}
+
+export async function removeWorktree(cwd: string, dir: string): Promise<void> {
+  await git(cwd, ['worktree', 'remove', '--force', dir]);
+  await git(cwd, ['worktree', 'prune']);
+}
+
+export async function linkEnvDirs(cwd: string, worktreeDir: string): Promise<void> {
+  for (const name of ['node_modules', '.venv', 'venv']) {
+    const src = join(cwd, name);
+    const dest = join(worktreeDir, name);
+    if (existsSync(src) && !existsSync(dest)) {
+      symlinkSync(src, dest, 'dir');
+    }
+  }
+}
