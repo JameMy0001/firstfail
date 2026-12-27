@@ -38,7 +38,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

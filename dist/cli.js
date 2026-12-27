@@ -5028,7 +5028,7 @@ function formatText(result) {
 }
 
 // src/cli.ts
-var VERSION = "0.1.0";
+var VERSION = true ? "0.1.0" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:

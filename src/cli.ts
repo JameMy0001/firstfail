@@ -3,7 +3,11 @@ import { runCheck } from './check.js';
 import { formatText } from './report.js';
 import type { VerdictResult } from './types.js';
 
-const VERSION = '0.1.0'; // keep in sync with package.json
+// Injected at build time (scripts/build.mjs) from package.json so the CLI
+// version can never drift from the published package. The typeof guard keeps
+// unbundled or misconfigured builds from crashing with a ReferenceError.
+declare const __FIRSTFAIL_VERSION__: string | undefined;
+const VERSION: string = typeof __FIRSTFAIL_VERSION__ === 'string' ? __FIRSTFAIL_VERSION__ : '0.0.0-dev';
 
 const USAGE = `Usage: firstfail check [options]
 

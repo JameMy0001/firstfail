@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { createRepo, commitFiles, cleanupTempRepos } from './helpers/gitRepo.js';
 
 const projectRoot = resolve(import.meta.dirname, '..');
+const pkg = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8')) as { version: string };
 const vitestCmd = `node ${join(projectRoot, 'node_modules/vitest/vitest.mjs')} run`;
 let outDir: string;
 let cli: string;
@@ -22,6 +23,7 @@ beforeAll(async () => {
     target: 'node20',
     banner: { js: '#!/usr/bin/env node' },
     outfile: cli,
+    define: { __FIRSTFAIL_VERSION__: JSON.stringify(pkg.version) },
     logLevel: 'silent',
   });
 });
@@ -42,7 +44,7 @@ describe('CLI', () => {
     expect(help.stdout).toContain('Usage: firstfail check');
     const version = run(projectRoot, ['--version']);
     expect(version.status).toBe(0);
-    expect(version.stdout.trim()).toBe('0.1.0');
+    expect(version.stdout.trim()).toBe(pkg.version);
     const none = run(projectRoot, []);
     expect(none.status).toBe(2);
     expect(none.stderr).toContain('Usage: firstfail check');
