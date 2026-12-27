@@ -23,9 +23,26 @@ const modified = [{ path: 'test/cart.test.ts', status: 'modified' as const }];
 describe('findTestBlocks', () => {
   it('finds JS test blocks with line ranges', () => {
     const blocks = findTestBlocks('test/cart.test.ts', jsFile, 'vitest');
-    expect(blocks.map((b) => [b.name, b.startLine])).toEqual([['discounts', 3], ['legacy', 6]]);
+    expect(blocks.map((b) => [b.name, b.startLine])).toEqual([['cart discounts', 3], ['cart legacy', 6]]);
     expect(blocks[0].endLine).toBe(5);
-    expect(blocks[1].endLine).toBe(9);
+    expect(blocks[1].endLine).toBe(8);
+  });
+  it('qualifies JS blocks with their describe chain and stops one-line tests at their own line', () => {
+    const src = [
+      "it('top', () => { expect(1).toBe(1); });",
+      "describe('grp', () => {",
+      "  describe('inner', () => {",
+      "    it('vac', () => {",
+      '      expect(2).toBe(2);',
+      '    });',
+      '  });',
+      '});',
+    ].join('\n');
+    const blocks = findTestBlocks('test/a.test.ts', src, 'vitest');
+    expect(blocks).toEqual([
+      { name: 'top', startLine: 1, endLine: 1 },
+      { name: 'grp inner vac', startLine: 4, endLine: 6 },
+    ]);
   });
   it('finds pytest blocks including decorators', () => {
     const py = 'import pytest\n\ndef test_a():\n    assert 1 == 1\n\n@pytest.mark.parametrize("n", [1, 2])\ndef test_b(n):\n    assert n > 0\n';
@@ -33,6 +50,28 @@ describe('findTestBlocks', () => {
     expect(blocks).toEqual([
       { name: 'test_a', startLine: 3, endLine: 4 },
       { name: 'test_b', startLine: 6, endLine: 8 },
+    ]);
+  });
+  it('includes multi-line pytest decorators in the block and qualifies class methods', () => {
+    const py = [
+      'import pytest',
+      '',
+      'class TestA:',
+      '    def test_same(self):',
+      '        assert 1 == 1',
+      '',
+      'class TestB:',
+      '    @pytest.mark.parametrize(',
+      '        "n",',
+      '        [1, 2],',
+      '    )',
+      '    def test_same(self, n):',
+      '        assert n > 0',
+    ].join('\n');
+    const blocks = findTestBlocks('tests/test_m.py', py, 'pytest');
+    expect(blocks).toEqual([
+      { name: 'TestA::test_same', startLine: 4, endLine: 5 },
+      { name: 'TestB::test_same', startLine: 8, endLine: 13 },
     ]);
   });
 });
@@ -55,20 +94,93 @@ describe('identifyChangedCases', () => {
     });
     expect(res.cases.map((c) => c.name)).toEqual(['cart discounts', 'cart legacy']);
   });
-  it('matches parametrized pytest names by prefix', () => {
-    const py = 'def test_b(n):\n    assert n > 0\n';
+  it('matches only the touched block when sibling describes share a test title', () => {
+    const src = [
+      "describe('A', () => {",
+      "  it('works', () => {",
+      '    expect(1).toBe(1);',
+      '  });',
+      '});',
+      "describe('B', () => {",
+      "  it('works', () => {",
+      '    expect(2).toBe(2);',
+      '  });',
+      '});',
+    ].join('\n');
     const res = identifyChangedCases({
-      runner: 'pytest', testFiles: [{ path: 'tests/test_m.py', status: 'modified' }],
-      addedLines: new Map([['tests/test_m.py', new Set([2])]]),
-      headContents: new Map([['tests/test_m.py', py]]),
-      headReport: report(['test_b[1]', 'test_b[2]'], 'tests/test_m.py'),
+      runner: 'vitest', testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([8])]]),
+      headContents: new Map([['test/cart.test.ts', src]]),
+      headReport: report(['A works', 'B works']),
     });
-    expect(res.cases.map((c) => c.name)).toEqual(['test_b[1]', 'test_b[2]']);
+    expect(res).toEqual({ cases: [{ file: 'test/cart.test.ts', name: 'B works' }], ambiguous: [] });
+  });
+  it('does not count a top-level test when a later describe is touched', () => {
+    const src = [
+      "it('top', () => { expect(1).toBe(1); });",
+      "describe('grp', () => {",
+      "  it('vac', () => {",
+      '    expect(2).toBe(2);',
+      '  });',
+      '});',
+    ].join('\n');
+    const res = identifyChangedCases({
+      runner: 'vitest', testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([4])]]),
+      headContents: new Map([['test/cart.test.ts', src]]),
+      headReport: report(['top', 'grp vac']),
+    });
+    expect(res.cases.map((c) => c.name)).toEqual(['grp vac']);
     expect(res.ambiguous).toEqual([]);
   });
-  it('flags it.each/test.for added lines and unmatched blocks as ambiguous', () => {
-    const each = "it.each([1, 2])('works %i', (n) => { expect(n).toBe(n); });";
+  it('matches parametrized pytest names by prefix and qualified class methods', () => {
+    const py = 'class TestB:\n    def test_same(self, n):\n        assert n > 0\n';
+    const res = identifyChangedCases({
+      runner: 'pytest', testFiles: [{ path: 'tests/test_m.py', status: 'modified' }],
+      addedLines: new Map([['tests/test_m.py', new Set([3])]]),
+      headContents: new Map([['tests/test_m.py', py]]),
+      headReport: report(['TestA::test_same', 'TestB::test_same[1]', 'TestB::test_same[2]'], 'tests/test_m.py'),
+    });
+    expect(res.cases.map((c) => c.name)).toEqual(['TestB::test_same[1]', 'TestB::test_same[2]']);
+    expect(res.ambiguous).toEqual([]);
+  });
+  it('treats a renamed test file like a modified one', () => {
+    const res = identifyChangedCases({
+      runner: 'vitest', testFiles: [{ path: 'test/renamed.test.ts', status: 'renamed' }],
+      addedLines: new Map([['test/renamed.test.ts', new Set([1, 2, 3, 4, 5, 6, 7, 8, 9])]]),
+      headContents: new Map([['test/renamed.test.ts', jsFile]]),
+      headReport: report(['cart discounts', 'cart legacy'], 'test/renamed.test.ts'),
+    });
+    expect(res.cases.map((c) => c.name)).toEqual(['cart discounts', 'cart legacy']);
+  });
+  it('flags it.each/test.for bodies edited without touching the declaration line', () => {
+    const each = [
+      "it.each([1, 2])('works %i', (n) => {",
+      '  expect(double(n)).toBe(n * 2);',
+      '});',
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([2]), each)).toHaveLength(1);
+    const res = identifyChangedCases({
+      runner: 'vitest', testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([2])]]),
+      headContents: new Map([['test/cart.test.ts', each]]),
+      headReport: report(['works 1', 'works 2']),
+    });
+    expect(res.cases).toEqual([]);
+    expect(res.ambiguous).toHaveLength(1);
     expect(findDynamicDeclarations('vitest', new Set([1]), each)).toHaveLength(1);
+  });
+  it('flags a modified test file with no touched test block instead of returning no cases', () => {
+    const res = identifyChangedCases({
+      runner: 'vitest', testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([1])]]),
+      headContents: new Map([['test/cart.test.ts', jsFile]]),
+      headReport: report(['cart discounts', 'cart legacy']),
+    });
+    expect(res.cases).toEqual([]);
+    expect(res.ambiguous).toHaveLength(1);
+  });
+  it('flags unmatched blocks as ambiguous', () => {
     const res = identifyChangedCases({
       runner: 'vitest', testFiles: modified,
       addedLines: new Map([['test/cart.test.ts', new Set([3])]]),

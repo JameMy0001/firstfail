@@ -9,6 +9,7 @@ import {
   linkEnvDirs,
   readAt,
   removeWorktree,
+  removeWorktreeSync,
   resolveRange,
 } from './git.js';
 import { isTestFile, isTestSupportFile } from './files.js';
@@ -16,7 +17,7 @@ import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
 import { detectRunner, runnerFromCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
-import { runTests } from './exec.js';
+import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
 
 export interface CheckOptions {
@@ -72,7 +73,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
 
   try {
     const changed = await changedFiles(cwd, baseSha, headSha);
-    const relevant = changed.filter((f) => f.status === 'added' || f.status === 'modified');
+    const relevant = changed.filter((f) => f.status !== 'deleted');
     const testFiles = relevant.filter((f) => isTestFile(f.path));
     const support = relevant.filter((f) => isTestSupportFile(f.path));
 
@@ -92,6 +93,18 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');
     const headDir = join(tempRoot, 'head');
+    const cleanupSync = () => {
+      killActiveChildren();
+      removeWorktreeSync(cwd, baseDir);
+      removeWorktreeSync(cwd, headDir);
+      rmSync(tempRoot, { recursive: true, force: true });
+    };
+    const onSignal = (signal: NodeJS.Signals) => {
+      cleanupSync();
+      process.exit(signal === 'SIGINT' ? 130 : 143);
+    };
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
     try {
       await addWorktree(cwd, baseSha, baseDir);
       await addWorktree(cwd, headSha, headDir);
@@ -135,11 +148,15 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       const cases: CaseVerdict[] = seeds.map((seed) => {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, 'base');
         const head = resolveOutcome(headRun.report, seed.file, seed.name, 'head');
-        return { ...seed, base, head, status: classifyCase(base, head) };
+        let status = classifyCase(base, head);
+        if (allowImport && status === 'DEPENDS_ON_CHANGE') status = 'PROVEN';
+        return { ...seed, base, head, status };
       });
       const agg: { verdict: Verdict; exitCode: 0 | 1 | 2 } = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
       return { ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
     } finally {
+      process.off('SIGINT', onSignal);
+      process.off('SIGTERM', onSignal);
       await removeWorktree(cwd, baseDir);
       await removeWorktree(cwd, headDir);
       rmSync(tempRoot, { recursive: true, force: true });

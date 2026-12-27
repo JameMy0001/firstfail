@@ -38,11 +38,13 @@ npx firstfail check --base origin/main
 |---|---|---|
 | `--base <ref>` | `origin/main`, then `main` | Base ref; firstfail compares against the merge-base with head |
 | `--head <ref>` | `HEAD` | Head ref |
-| `--test-cmd <cmd>` | auto-detected | Runner-level command (e.g. `npx vitest run`) |
+| `--test-cmd <cmd>` | auto-detected | Runner-level command (e.g. `npx vitest run`); leading `KEY=VALUE` env prefixes are supported |
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--json` | off | Print machine-readable JSON to stdout (human report goes to stderr) |
 | `--cwd <dir>` | current directory | Repository directory |
+| `-h`, `--help` |  | Show usage |
+| `-V`, `--version` |  | Show version |
 
 Requirements: git, Node.js ≥ 20, and your test runner already installed in the repo.
 
@@ -56,7 +58,7 @@ Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`,
 | jest | `npx jest` | `--json` |
 | pytest | `python3 -m pytest` | `--junitxml` |
 
-`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise vitest or jest from `package.json` dependencies, with `pnpm exec` / `yarn` / `bunx` / `npx` chosen from the lockfile.
+`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Leading `KEY=VALUE` pairs before the runner command are passed to the runner process (for example `CI=1 npx vitest run`). Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise vitest or jest from `package.json` dependencies, with `pnpm exec` / `yarn` / `bunx` / `npx` chosen from the lockfile.
 
 ## Verdicts
 
@@ -104,6 +106,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -122,20 +125,21 @@ Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `comment`. Out
 
 ## How it works
 
-1. Resolve `base` to the merge-base of base and head, diff base..head, and pick the added or modified test files (plus test support files such as fixtures, helpers, and `conftest.py`).
-2. Identify the changed test cases: every case in a new test file, and only the test blocks that received added lines in a modified file. Untouched cases in the same file are ignored.
+1. Resolve `base` to the merge-base of base and head, diff base..head, and pick the added or modified test files. Test files are identified by name: `*.test.*` / `*.spec.*` JS/TS files, JS/TS files directly inside `__tests__`, and `test_*.py` / `*_test.py`. Other files under `tests/`, `test/`, `__tests__/` and `conftest.py` are treated as test-support files. Renamed test files are treated like modified; deleted files are ignored.
+2. Identify the changed test cases: every case in a new test file, and only the test blocks that received added lines in a modified file. Untouched cases in the same file are ignored. Pytest class tests are matched as `Class::test` (including parametrized names by prefix).
 3. Create temporary git worktrees at base and head. Overlay the changed test and support files from head onto the base worktree.
 4. Run the same changed test files on both worktrees with your runner and parse the structured report from each.
 5. Classify each changed test case and aggregate the verdict. Temporary worktrees are removed even on failure.
 
 ## Limitations
 
-- Only added or modified files are considered; deleted test files are ignored, and renamed test files are not treated as changed tests in v0.1.
-- Dynamic test declarations in JS/TS (`it.each`, `test.for`) that are added in a modified file cannot be matched back to the diff and produce `ERROR`. Parametrized pytest functions are matched by name prefix (`test_x` → `test_x[...]`).
+- Only added or modified test files are considered; renamed test files are treated like modified, and deleted test files are ignored.
+- Dynamic test declarations in JS/TS (`it.each`, `test.for`) that are touched in a modified file cannot be matched back to the diff and produce `ERROR`. A modified test file with no identifiable changed test case also produces `ERROR` (vacuous changes must not count as proof). Parametrized pytest functions are matched by name prefix (`test_x` → `test_x[...]`).
+- Hook/fixture/setup failures are classified as `LOAD_ERROR` (not proof). Pytest conftest/collection import failures with no JUnit report are surfaced as file-level `LOAD_ERROR`.
+- Adding a new module that is imported only on head is `DEPENDS_ON_CHANGE` (proof only with `--allow-import`). Adding a new named export to an existing module can look like a test-body `RED` in some runners (for example vitest resolves the missing export to `undefined`, causing a runtime error in the test), so it may be reported as `PROVEN` without `--allow-import`.
 - Tests must run from the repository root (or `--cwd`). Monorepo package mapping is not supported.
 - firstfail does not install dependencies or provision services. Missing tools, databases, or environment variables surface as `LOAD_ERROR` or `ERROR`.
 - Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
-- A base run that fails to load a module that exists only on head is reported as `DEPENDS_ON_CHANGE`, not `PROVEN`, unless you pass `--allow-import`.
 - If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.
 
 ## Development

@@ -1,24 +1,33 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createRepo, commitFiles } from './helpers/gitRepo.js';
+import { createRepo, commitFiles, cleanupTempRepos, gitOut } from './helpers/gitRepo.js';
 import { runCheck } from '../src/check.js';
 
 const projectRoot = resolve(import.meta.dirname, '..');
 const testCmd = `node ${join(projectRoot, 'node_modules/vitest/vitest.mjs')} run`;
+const jestCmd = `node ${join(projectRoot, 'node_modules/jest/bin/jest.js')}`;
+const hasPytest = spawnSync('python3', ['-m', 'pytest', '--version']).status === 0;
 const baseCart = 'export function total(qty) { return qty * 100; }\n';
 const fixedCart = 'export function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; }\n';
 const provenTest = "import { describe, it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\ndescribe('cart', () => {\n  it('discounts two or more', () => {\n    expect(total(2)).toBe(180);\n  });\n});\n";
 
-function fixture(initial: Record<string, string>, change: Record<string, string>): string {
-  const dir = createRepo({ 'package.json': JSON.stringify({ type: 'module' }), '.gitignore': 'node_modules\n', ...initial });
+afterAll(() => cleanupTempRepos());
+
+function fixture(
+  initial: Record<string, string>,
+  change: Record<string, string>,
+  pkg: Record<string, unknown> = { type: 'module' },
+): string {
+  const dir = createRepo({ 'package.json': JSON.stringify(pkg), '.gitignore': 'node_modules\n__pycache__\n.pytest_cache\n', ...initial });
   symlinkSync(join(projectRoot, 'node_modules'), join(dir, 'node_modules'), 'dir');
   commitFiles(dir, change, 'change');
   return dir;
 }
 const opts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd, timeoutMs: 60000 });
 
-describe('runCheck integration', () => {
+describe('runCheck integration (vitest)', () => {
   it('PROVEN when a changed test fails on base and passes on head', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck(opts(dir));
@@ -36,6 +45,15 @@ describe('runCheck integration', () => {
     expect(res.cases.map((c) => c.name)).toEqual(['new vacuous']);
   }, 90000);
 
+  it('PARTIAL when one changed test is proven and another is vacuous', async () => {
+    const test = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('discounts two or more', () => { expect(total(2)).toBe(180); });\nit('no discount for one', () => { expect(total(1)).toBe(100); });\n";
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': test });
+    const res = await runCheck(opts(dir));
+    expect(res.verdict).toBe('PARTIAL');
+    expect(res.exitCode).toBe(1);
+    expect(res.cases.map((c) => [c.name, c.status])).toEqual([['discounts two or more', 'PROVEN'], ['no discount for one', 'VACUOUS']]);
+  }, 90000);
+
   it('DEPENDS_ON_CHANGE for a missing module on base, PROVEN with allowImport', async () => {
     const test = "import { it, expect } from 'vitest';\nimport { discount } from '../src/discount.js';\nit('discounts', () => { expect(discount(2)).toBe(180); });\n";
     const newDiscount = 'export function discount(qty) { return qty * 90; }\n';
@@ -46,7 +64,27 @@ describe('runCheck integration', () => {
     const relaxed = await runCheck({ ...opts(dir), allowImport: true });
     expect(relaxed.verdict).toBe('PROVEN');
     expect(relaxed.exitCode).toBe(0);
+    expect(relaxed.cases[0].status).toBe('PROVEN');
   }, 120000);
+
+  it('DEPENDS_ON_CHANGE, not PROVEN, when a beforeEach hook fails on base', async () => {
+    const test = "import { it, expect, beforeEach } from 'vitest';\nimport { total } from '../src/cart.js';\nbeforeEach(() => { expect(total(2)).toBe(180); });\nit('discounts two or more', () => { expect(total(2)).toBe(180); });\n";
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': test });
+    const strict = await runCheck(opts(dir));
+    expect(strict.verdict).toBe('DEPENDS_ON_CHANGE');
+    expect(strict.cases[0]).toMatchObject({ base: 'LOAD_ERROR', head: 'PASS', status: 'DEPENDS_ON_CHANGE' });
+    expect((await runCheck({ ...opts(dir), allowImport: true })).verdict).toBe('PROVEN');
+  }, 120000);
+
+  it('BROKEN when a hook inside the changed test fails on head', async () => {
+    const test = "import { it, expect, beforeEach } from 'vitest';\nimport { total } from '../src/cart.js';\nbeforeEach(() => { expect(total(2)).toBe(200); });\nit('discounts two or more', () => { expect(total(2)).toBe(200); });\n";
+    const next = "import { it, expect, beforeEach } from 'vitest';\nimport { total } from '../src/cart.js';\nbeforeEach(() => { expect(total(2)).toBe(999); });\nit('discounts two or more', () => { expect(total(2)).toBe(180); });\n";
+    const dir = fixture({ 'src/cart.js': baseCart, 'test/cart.test.js': test }, { 'src/cart.js': fixedCart, 'test/cart.test.js': next });
+    const res = await runCheck(opts(dir));
+    expect(res.verdict).toBe('BROKEN');
+    expect(res.exitCode).toBe(1);
+    expect(res.cases[0]).toMatchObject({ base: 'LOAD_ERROR', head: 'LOAD_ERROR', status: 'BROKEN' });
+  }, 90000);
 
   it('BROKEN when the changed test fails on head', async () => {
     const bad = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('wrong', () => { expect(total(2)).toBe(999); });\n";
@@ -54,10 +92,11 @@ describe('runCheck integration', () => {
     const res = await runCheck(opts(dir));
     expect(res.verdict).toBe('BROKEN');
     expect(res.exitCode).toBe(1);
+    expect(res.cases[0]).toMatchObject({ base: 'RED', head: 'RED', status: 'BROKEN' });
   }, 90000);
 
-  it('NO_TESTS when only source changes, honoring ifNoTests', async () => {
-    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart });
+  it('NO_TESTS when only source changes or only helpers/fixtures are added, honoring ifNoTests', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
     expect((await runCheck(opts(dir))).verdict).toBe('NO_TESTS');
     expect(await runCheck({ ...opts(dir), ifNoTests: 'pass' })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
   }, 90000);
@@ -70,9 +109,105 @@ describe('runCheck integration', () => {
     expect(res.exitCode).toBe(1);
   }, 90000);
 
-  it('ERROR for bad refs and unsupported commands', async () => {
+  it('ERROR for bad refs and unsupported commands, and cleans up worktrees', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     expect(await runCheck({ ...opts(dir), base: 'does-not-exist' })).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
     expect(await runCheck({ ...opts(dir), testCmd: 'npm test' })).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+    expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
+  }, 90000);
+
+  it('ERROR when a touched test block cannot be matched to a reported case', async () => {
+    const old = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('existing', () => { expect(total(1)).toBe(100); });\n";
+    const each = old + "it.each([1])('single %i', (n) => {\n  expect(total(n)).toBe(n * 100);\n});\n";
+    const dir = fixture({ 'src/cart.js': baseCart, 'test/cart.test.js': old }, { 'src/cart.js': fixedCart, 'test/cart.test.js': each });
+    const res = await runCheck(opts(dir));
+    expect(res.verdict).toBe('ERROR');
+    expect(res.reason).toContain('dynamic test declaration');
+  }, 90000);
+});
+
+describe('runCheck integration (jest)', () => {
+  const baseCjs = 'exports.total = function total(qty) { return qty * 100; };\n';
+  const fixedCjs = 'exports.total = function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; };\n';
+  const jestProven = "const { total } = require('../src/cart.js');\ndescribe('cart', () => {\n  it('discounts two or more', () => {\n    expect(total(2)).toBe(180);\n  });\n});\n";
+  const jopts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd: jestCmd, timeoutMs: 60000, ifNoTests: 'pass' as const });
+
+  it('PROVEN for a real Jest run', async () => {
+    const dir = fixture({ 'src/cart.js': baseCjs }, { 'src/cart.js': fixedCjs, 'test/cart.test.js': jestProven }, { name: 'fixture', private: true });
+    const res = await runCheck(jopts(dir));
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases[0]).toMatchObject({ name: 'cart discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN' });
+  }, 90000);
+
+  it('BROKEN with the failing case (not a file error) when the changed Jest test fails on head', async () => {
+    const bad = jestProven.replace('toBe(180)', 'toBe(999)');
+    const dir = fixture({ 'src/cart.js': baseCjs }, { 'src/cart.js': fixedCjs, 'test/cart.test.js': bad }, { name: 'fixture', private: true });
+    const res = await runCheck(jopts(dir));
+    expect(res.verdict).toBe('BROKEN');
+    expect(res.reason).not.toContain('failed to load');
+    expect(res.cases[0]).toMatchObject({ base: 'RED', head: 'RED', status: 'BROKEN' });
+  }, 90000);
+
+  it('ignores Jest describe-level beforeAll hook failure as proof', async () => {
+    const withHook = "const { total } = require('../src/cart.js');\ndescribe('cart', () => {\n  beforeAll(() => { expect(total(2)).toBe(180); });\n  it('discounts two or more', () => {\n    expect(total(2)).toBe(180);\n  });\n});\n";
+    const dir = fixture({ 'src/cart.js': baseCjs }, { 'src/cart.js': fixedCjs, 'test/cart.test.js': withHook }, { name: 'fixture', private: true });
+    const res = await runCheck(jopts(dir));
+    expect(res.verdict).toBe('DEPENDS_ON_CHANGE');
+  }, 90000);
+});
+
+describe.skipIf(!hasPytest)('runCheck integration (pytest)', () => {
+  const pyopts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd: 'python3 -m pytest', timeoutMs: 60000 });
+  const basePy = 'def total(q):\n    return q * 100\n';
+  const fixedPy = 'def total(q):\n    return q * 90 if q >= 2 else q * 100\n';
+
+  it('ignores an untouched failing method in another class with the same name', async () => {
+    const old = 'from src.cart import total\n\n\nclass TestA:\n    def test_same(self):\n        assert total(2) == 4\n\n\nclass TestB:\n    def test_same(self):\n        assert 1 == 2\n';
+    const next = old.replace('        assert 1 == 2', '        assert 1 == 1');
+    const dir = fixture(
+      { 'src/__init__.py': '', 'src/cart.py': 'def total(q):\n    return q * 10\n', 'tests/test_cart.py': old },
+      { 'src/cart.py': 'def total(q):\n    return q * 2\n', 'tests/test_cart.py': next },
+    );
+    const res = await runCheck(pyopts(dir));
+    expect(res.verdict).toBe('VACUOUS');
+    expect(res.cases).toHaveLength(1);
+    expect(res.cases[0]).toMatchObject({ file: 'tests/test_cart.py', name: 'TestB::test_same', base: 'PASS', head: 'PASS', status: 'VACUOUS' });
+  }, 90000);
+
+  it('matches parametrized cases by prefix and reports PROVEN', async () => {
+    const old = 'from src.cart import total\nimport pytest\n\n@pytest.mark.parametrize(\n    "q",\n    [2, 3],\n)\ndef test_bulk(q):\n    assert total(q) == q * 90\n';
+    const next = old.replace('    [2, 3],', '    [2, 3, 4],');
+    const dir = fixture(
+      { 'src/__init__.py': '', 'src/cart.py': basePy, 'tests/test_cart.py': old },
+      { 'src/cart.py': fixedPy, 'tests/test_cart.py': next },
+    );
+    const res = await runCheck(pyopts(dir));
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases.map((c) => c.name)).toEqual(['test_bulk[2]', 'test_bulk[3]', 'test_bulk[4]']);
+  }, 90000);
+
+  it('treats a conftest import failure on base as DEPENDS_ON_CHANGE', async () => {
+    const old = 'def test_x():\n    assert True\n';
+    const next = 'from src.config import SETTINGS\n\n\ndef test_x():\n    assert SETTINGS == 1\n';
+    const dir = fixture(
+      { 'src/__init__.py': '', 'tests/test_cart.py': old },
+      { 'src/config.py': 'SETTINGS = 1\n', 'tests/conftest.py': 'from src.config import SETTINGS\n', 'tests/test_cart.py': next },
+    );
+    const res = await runCheck(pyopts(dir));
+    expect(res.verdict).toBe('DEPENDS_ON_CHANGE');
+    expect(res.exitCode).toBe(1);
+    expect(res.cases[0]).toMatchObject({ base: 'LOAD_ERROR', head: 'PASS', status: 'DEPENDS_ON_CHANGE' });
+  }, 90000);
+
+  it('treats a conftest import failure on head as BROKEN', async () => {
+    const old = 'def test_x():\n    assert True\n';
+    const next = old + '\n\ndef test_y():\n    assert True\n';
+    const dir = fixture(
+      { 'src/__init__.py': '', 'tests/test_cart.py': old },
+      { 'tests/conftest.py': 'from src.missing import nope\n', 'tests/test_cart.py': next },
+    );
+    const res = await runCheck(pyopts(dir));
+    expect(res.verdict).toBe('BROKEN');
+    expect(res.exitCode).toBe(1);
   }, 90000);
 });

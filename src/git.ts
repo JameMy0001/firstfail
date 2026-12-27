@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ChangedFile } from './types.js';
@@ -39,36 +39,31 @@ export async function resolveRange(cwd: string, base: string, head: string): Pro
 }
 
 export async function changedFiles(cwd: string, baseSha: string, headSha: string): Promise<ChangedFile[]> {
-  const res = await git(cwd, ['diff', '--name-status', '-M', baseSha, headSha]);
+  // -z disables C-quoting of paths (spaces, tabs, non-ASCII).
+  const res = await git(cwd, ['diff', '--name-status', '-z', '-M', baseSha, headSha]);
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
+  const tokens = res.stdout.split('\0');
   const files: ChangedFile[] = [];
-  for (const line of res.stdout.split('\n')) {
-    if (!line.trim()) continue;
-    const fields = line.split('\t');
-    const code = fields[0];
+  for (let i = 0; i < tokens.length; ) {
+    const code = tokens[i++];
+    if (!code) continue;
     let status: ChangedFile['status'];
     let path: string;
-    if (code.startsWith('R')) {
-      status = 'renamed';
-      path = fields[fields.length - 1];
-    } else if (code === 'A') {
-      status = 'added';
-      path = fields[1];
-    } else if (code === 'D') {
-      status = 'deleted';
-      path = fields[1];
+    if (code.startsWith('R') || code.startsWith('C')) {
+      status = code.startsWith('R') ? 'renamed' : 'added';
+      i++; // old path
+      path = tokens[i++] ?? '';
     } else {
-      // M, T, C, and anything else with content on both sides
-      status = 'modified';
-      path = fields[1];
+      status = code === 'A' ? 'added' : code === 'D' ? 'deleted' : 'modified';
+      path = tokens[i++] ?? '';
     }
-    files.push({ path, status });
+    if (path) files.push({ path, status });
   }
   return files;
 }
 
 export async function addedLines(cwd: string, baseSha: string, headSha: string): Promise<Map<string, Set<number>>> {
-  const res = await git(cwd, ['diff', '-U0', '--no-color', '--no-renames', baseSha, headSha]);
+  const res = await git(cwd, ['-c', 'core.quotePath=false', 'diff', '-U0', '--no-color', '--no-renames', baseSha, headSha]);
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
   const map = new Map<string, Set<number>>();
   let current: string | null = null;
@@ -106,6 +101,20 @@ export async function addWorktree(cwd: string, sha: string, dir: string): Promis
 export async function removeWorktree(cwd: string, dir: string): Promise<void> {
   await git(cwd, ['worktree', 'remove', '--force', dir]);
   await git(cwd, ['worktree', 'prune']);
+}
+
+// Synchronous variant for signal handlers, where awaiting is not an option.
+export function removeWorktreeSync(cwd: string, dir: string): void {
+  try {
+    execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd, stdio: 'ignore' });
+  } catch {
+    // best effort; `prune` below drops the stale entry
+  }
+  try {
+    execFileSync('git', ['worktree', 'prune'], { cwd, stdio: 'ignore' });
+  } catch {
+    // ignore
+  }
 }
 
 export async function linkEnvDirs(cwd: string, worktreeDir: string): Promise<void> {

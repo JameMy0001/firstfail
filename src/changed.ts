@@ -1,16 +1,14 @@
 import type { ChangedFile, RunnerId, RunnerReport } from './types.js';
+import { callEndLine, indentOf, stripLine } from './source.js';
 
 export interface TestBlock { name: string; startLine: number; endLine: number }
 export interface ChangedCase { file: string; name: string }
 
 const JS_DECL = /^(\s*)(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+const JS_DESC = /^(\s*)(?:describe|suite)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
+const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 const DYNAMIC = /\b(?:it|test)\.(?:each|for)\b/;
-
-function indentOf(line: string): number {
-  const m = /^\s*/.exec(line);
-  return m ? m[0].length : 0;
-}
 
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;
@@ -20,16 +18,47 @@ function trimEnd(lines: string[], startLine: number, endLine: number): number {
 
 export function findTestBlocks(filePath: string, content: string, runner: RunnerId): TestBlock[] {
   const lines = content.split('\n');
-  const blocks: TestBlock[] = [];
   if (runner === 'pytest') {
+    let currentClass: string | null = null;
+    let classIndent = -1;
     const decls: Array<{ name: string; defIdx: number; indent: number; startLine: number }> = [];
     for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim() === '') continue;
+      const ind = indentOf(lines[i]);
+      if (classIndent >= 0 && ind <= classIndent) {
+        currentClass = null;
+        classIndent = -1;
+      }
+      const cm = PY_CLASS.exec(lines[i]);
+      if (cm) {
+        currentClass = cm[2];
+        classIndent = cm[1].length;
+        continue;
+      }
       const m = PY_DEF.exec(lines[i]);
       if (!m) continue;
+      // Include decorators, walking up through multi-line decorator arguments.
       let startIdx = i;
-      while (startIdx > 0 && lines[startIdx - 1].trimStart().startsWith('@')) startIdx--;
-      decls.push({ name: m[2], defIdx: i, indent: m[1].length, startLine: startIdx + 1 });
+      let j = i - 1;
+      let depth = 0;
+      while (j >= 0) {
+        const t = lines[j].trim();
+        if (t === '') {
+          if (depth > 0) { j--; continue; }
+          break;
+        }
+        for (const ch of stripLine(t)) {
+          if (')]}'.includes(ch)) depth++;
+          else if ('([{'.includes(ch)) depth--;
+        }
+        if (depth > 0) { j--; continue; }
+        if (depth === 0 && t.startsWith('@')) { startIdx = j; j--; continue; }
+        break;
+      }
+      const name = currentClass ? `${currentClass}::${m[2]}` : m[2];
+      decls.push({ name, defIdx: i, indent: m[1].length, startLine: startIdx + 1 });
     }
+    const blocks: TestBlock[] = [];
     for (const d of decls) {
       let endLine = lines.length;
       for (let j = d.defIdx + 1; j < lines.length; j++) {
@@ -43,22 +72,24 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
     }
     return blocks;
   }
-  const decls: Array<{ name: string; idx: number; indent: number }> = [];
+
+  const describes: Array<{ title: string; startIdx: number; endIdx: number }> = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = JS_DESC.exec(lines[i]);
+    if (m) describes.push({ title: m[3], startIdx: i, endIdx: callEndLine(lines, i) });
+  }
+  const blocks: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
     const m = JS_DECL.exec(lines[i]);
-    if (m) decls.push({ name: m[3], idx: i, indent: m[1].length });
-  }
-  for (let k = 0; k < decls.length; k++) {
-    const d = decls[k];
-    let endLine = lines.length;
-    for (let j = k + 1; j < decls.length; j++) {
-      if (decls[j].indent <= d.indent) {
-        endLine = decls[j].idx;
-        break;
-      }
-    }
-    const startLine = d.idx + 1;
-    blocks.push({ name: d.name, startLine, endLine: trimEnd(lines, startLine, endLine) });
+    if (!m) continue;
+    const ancestors = describes
+      .filter((d) => d.startIdx < i && i <= d.endIdx)
+      .sort((a, b) => a.startIdx - b.startIdx)
+      .map((d) => d.title);
+    const name = [...ancestors, m[3]].join(' ');
+    const startLine = i + 1;
+    const endLine = trimEnd(lines, startLine, callEndLine(lines, i) + 1);
+    blocks.push({ name, startLine, endLine });
   }
   return blocks;
 }
@@ -67,10 +98,15 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
   if (runner === 'pytest') return [];
   const lines = content.split('\n');
   const msgs: string[] = [];
-  for (const ln of [...added].sort((a, b) => a - b)) {
-    const line = lines[ln - 1];
-    if (line !== undefined && DYNAMIC.test(line)) {
-      msgs.push(`dynamic test declaration at line ${ln} cannot be matched from the diff`);
+  for (let i = 0; i < lines.length; i++) {
+    if (!DYNAMIC.test(stripLine(lines[i]))) continue;
+    const startLine = i + 1;
+    const endLine = callEndLine(lines, i) + 1;
+    for (const ln of added) {
+      if (ln >= startLine && ln <= endLine) {
+        msgs.push(`dynamic test declaration at line ${startLine} cannot be matched from the diff`);
+        break;
+      }
     }
   }
   return msgs;
@@ -96,7 +132,7 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
   };
 
   for (const tf of input.testFiles) {
-    if (tf.status !== 'added' && tf.status !== 'modified') continue;
+    if (tf.status === 'deleted') continue;
     const fileCases = input.headReport.cases.filter((c) => c.file === tf.path);
     if (tf.status === 'added') {
       if (fileCases.length === 0) ambiguous.push(`new test file ${tf.path} has no reported test cases`);
@@ -117,7 +153,7 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
       }
       if (!touched) continue;
       const matched = fileCases.filter(
-        (c) => c.name === block.name || c.name.endsWith(` ${block.name}`) || c.name.startsWith(`${block.name}[`),
+        (c) => c.name === block.name || c.name.startsWith(`${block.name}[`),
       );
       if (matched.length === 0) {
         ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
@@ -125,6 +161,9 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
         for (const c of matched) pushCase(tf.path, c.name);
       }
     }
+  }
+  if (cases.length === 0 && ambiguous.length === 0) {
+    ambiguous.push('test files changed but no changed test cases could be identified');
   }
   return { cases, ambiguous };
 }

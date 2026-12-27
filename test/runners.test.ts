@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { describe, it, expect, afterAll } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseJsReport, vitestAdapter, jestAdapter } from '../src/runners/js.js';
@@ -9,27 +9,32 @@ import { splitCommand, runnerFromCommand, detectRunner } from '../src/runners/de
 const jsJson = JSON.stringify({
   testResults: [
     { name: '/repo/test/cart.test.ts', status: 'passed', message: '', assertionResults: [
-      { fullName: 'cart discounts', status: 'passed', failureMessages: [] },
-      { fullName: 'cart taxes', status: 'failed', failureMessages: ['expected 90 to be 100'] },
-      { fullName: 'cart todo', status: 'pending', failureMessages: [] },
+      { fullName: 'cart discounts', ancestorTitles: ['cart'], title: 'discounts', status: 'passed', failureMessages: [] },
+      { fullName: 'cart taxes', ancestorTitles: ['cart'], title: 'taxes', status: 'failed', failureMessages: ['expected 90 to be 100'] },
+      { fullName: 'cart todo', ancestorTitles: ['cart'], title: 'todo', status: 'pending', failureMessages: [] },
     ] },
     { name: '/repo/test/broken.test.ts', status: 'failed', message: 'Cannot find module ../src/new.js', assertionResults: [] },
   ],
 });
 
 const junit = `<testsuites><testsuite name="pytest" tests="5">
-  <testcase classname="tests.test_cart" name="test_discount" file="tests/test_cart.py" line="3"/>
-  <testcase classname="tests.test_cart" name="test_broken" file="tests/test_cart.py" line="7"><failure message="assert 1 == 2">trace</failure></testcase>
-  <testcase classname="tests.test_cart" name="test_skip" file="tests/test_cart.py" line="10"><skipped message="skip"/></testcase>
-  <testcase classname="tests.test_cart" name="test_err" file="tests/test_cart.py" line="12"><error message="fixture 'db' not found"/></testcase>
+  <testcase classname="tests.test_cart" name="test_discount" time="0.001"/>
+  <testcase classname="tests.test_cart" name="test_broken" time="0.001"><failure message="assert 1 == 2">trace</failure></testcase>
+  <testcase classname="tests.test_cart" name="test_skip" time="0.001"><skipped message="skip"/></testcase>
+  <testcase classname="tests.test_cart" name="test_err" time="0.001"><error message="failed on setup with &quot;RuntimeError: boom&quot;">trace</error></testcase>
   <testcase classname="" name="tests.test_bad"><error message="collection failure">trace</error></testcase>
 </testsuite></testsuites>`;
 
+const temps: string[] = [];
 function tempDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'firstfail-runner-'));
+  temps.push(dir);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
   return dir;
 }
+afterAll(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
 
 describe('parseJsReport', () => {
   it('maps outcomes and suite errors', () => {
@@ -39,6 +44,61 @@ describe('parseJsReport', () => {
     ]);
     expect(report.cases[1].outcome.message).toContain('expected 90 to be 100');
     expect(report.fileErrors).toEqual([{ file: 'test/broken.test.ts', message: 'Cannot find module ../src/new.js' }]);
+  });
+  it('does not treat a Jest suite message as a file error when an assertion failed', () => {
+    const jestJson = JSON.stringify({
+      testResults: [{
+        name: '/repo/test/cart.test.js', status: 'failed',
+        message: '  ● cart › wrong\n\n    Expected: 999',
+        assertionResults: [
+          { fullName: 'cart wrong', ancestorTitles: ['cart'], title: 'wrong', status: 'failed', failureMessages: ['Error: expect(received).toBe(expected)'] },
+          { fullName: 'cart ok', ancestorTitles: ['cart'], title: 'ok', status: 'passed', failureMessages: [] },
+        ],
+      }],
+    });
+    const report = parseJsReport(jestJson, '/repo');
+    expect(report.fileErrors).toEqual([]);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart wrong', 'RED'], ['cart ok', 'PASS']]);
+  });
+  it('treats a failed suite with no failed assertion as a file error (beforeAll abort)', () => {
+    const json = JSON.stringify({
+      testResults: [{
+        name: '/repo/test/cart.test.js', status: 'failed', message: '',
+        assertionResults: [{ fullName: 'cart x', ancestorTitles: ['cart'], title: 'x', status: 'skipped', failureMessages: [] }],
+      }],
+    });
+    const report = parseJsReport(json, '/repo');
+    expect(report.fileErrors).toEqual([{ file: 'test/cart.test.js', message: 'test suite failed to run' }]);
+    expect(report.cases[0].outcome.kind).toBe('SKIP');
+  });
+  it('classifies failures whose first stack frame is inside a hook as LOAD_ERROR', () => {
+    const dir = tempDir({
+      'cart.test.js': [
+        "function total(n) { return n * 10; }",
+        "describe('cart', () => {",
+        '  beforeEach(() => {',
+        '    expect(total(3)).toBe(180);',
+        '  });',
+        "  it('body fails', () => { expect(total(2)).toBe(180); });",
+        '});',
+      ].join('\n') + '\n',
+    });
+    const json = JSON.stringify({
+      testResults: [{
+        name: join(dir, 'cart.test.js'), status: 'failed', message: '',
+        assertionResults: [
+          { fullName: 'cart body fails', ancestorTitles: ['cart'], title: 'body fails', status: 'failed',
+            failureMessages: [`AssertionError\n    at ${join(dir, 'cart.test.js')}:4:24`] },
+          { fullName: 'cart body ok', ancestorTitles: ['cart'], title: 'body ok', status: 'failed',
+            failureMessages: [`TypeError\n    at ${join(dir, 'cart.test.js')}:6:40`] },
+        ],
+      }],
+    });
+    const report = parseJsReport(json, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([
+      ['cart body fails', 'LOAD_ERROR'],
+      ['cart body ok', 'RED'],
+    ]);
   });
 });
 
@@ -50,9 +110,22 @@ describe('parsePytestJunit', () => {
     ]);
     expect(report.fileErrors.map((e) => e.file)).toEqual(['tests/test_bad.py']);
   });
-  it('derives file path from classname when file attribute is missing', () => {
-    const xml = '<testsuite><testcase classname="tests.test_cart.TestCart" name="test_x"/></testsuite>';
-    expect(parsePytestJunit(xml, '/repo').cases[0].file).toBe('tests/test_cart.py');
+  it('derives file path from classname and qualifies class methods', () => {
+    const xml = '<testsuite><testcase classname="tests.test_cart.TestCart" name="test_x"/><testcase classname="tests.test_cart.TestCart" name="test_x" /><testcase classname="tests.test_cart" name="test_y"/></testsuite>';
+    const report = parsePytestJunit(xml, '/repo');
+    expect(report.cases.map((c) => [c.file, c.name])).toEqual([
+      ['tests/test_cart.py', 'TestCart::test_x'],
+      ['tests/test_cart.py', 'TestCart::test_x'],
+      ['tests/test_cart.py', 'test_y'],
+    ]);
+  });
+  it('synthesizes LOAD_ERROR file entries when pytest aborts on conftest', () => {
+    const report = pytestAdapter.noReport?.({
+      stderr: "ImportError while loading conftest '/repo/tests/conftest.py'.\nModuleNotFoundError: No module named 'src'",
+      exitCode: 4, testFiles: ['tests/test_a.py'],
+    });
+    expect(report?.fileErrors.map((e) => e.file)).toEqual(['tests/test_a.py']);
+    expect(pytestAdapter.noReport?.({ stderr: 'unrecognized arguments: --nope', exitCode: 4, testFiles: ['tests/test_a.py'] })).toBeNull();
   });
 });
 

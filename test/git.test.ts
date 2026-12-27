@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRepo, commitFiles, gitOut } from './helpers/gitRepo.js';
+import { createRepo, commitFiles, gitOut, cleanupTempRepos } from './helpers/gitRepo.js';
 import { resolveRange, changedFiles, addedLines, readAt, addWorktree, removeWorktree, linkEnvDirs, defaultBase, ToolError } from '../src/git.js';
+
+afterAll(() => cleanupTempRepos());
 
 describe('git utilities', () => {
   it('resolveRange returns base and head sha, defaultBase finds main', async () => {
@@ -29,6 +31,15 @@ describe('git utilities', () => {
       { path: 'new.txt', status: 'renamed' },
     ]);
   });
+  it('handles non-ASCII paths without git C-quoting', async () => {
+    const thai = 'test/ทดสอบ.test.js';
+    const dir = createRepo({ [thai]: "it('one', () => {});\n" });
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    const head = commitFiles(dir, { [thai]: "it('one', () => {});\nit('two', () => {});\n" });
+    expect(await changedFiles(dir, base, head)).toEqual([{ path: thai, status: 'modified' }]);
+    expect((await addedLines(dir, base, head)).get(thai)).toEqual(new Set([2]));
+    expect(await readAt(dir, head, thai)).toContain("it('two'");
+  });
   it('addedLines returns new line numbers and readAt returns base content', async () => {
     const dir = createRepo({ 'a.txt': 'a\nb\nc\n' });
     const base = gitOut(dir, ['rev-parse', 'HEAD']);
@@ -36,18 +47,32 @@ describe('git utilities', () => {
     expect((await addedLines(dir, base, head)).get('a.txt')).toEqual(new Set([3]));
     expect(await readAt(dir, base, 'a.txt')).toBe('a\nb\nc\n');
   });
+  it('reports all lines as added for a renamed file', async () => {
+    const dir = createRepo({ 'test/old.test.js': "it('a', () => {});\n" });
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    gitOut(dir, ['mv', 'test/old.test.js', 'test/new.test.js']);
+    gitOut(dir, ['commit', '-m', 'rename']);
+    const head = gitOut(dir, ['rev-parse', 'HEAD']);
+    expect(await changedFiles(dir, base, head)).toEqual([{ path: 'test/new.test.js', status: 'renamed' }]);
+    expect((await addedLines(dir, base, head)).get('test/new.test.js')).toEqual(new Set([1]));
+  });
   it('worktrees check out a sha, link node_modules, and clean up', async () => {
     const dir = createRepo({ 'a.txt': 'old\n' });
     const base = gitOut(dir, ['rev-parse', 'HEAD']);
     commitFiles(dir, { 'a.txt': 'new\n' });
     mkdirSync(join(dir, 'node_modules'));
-    const wt = join(mkdtempSync(join(tmpdir(), 'firstfail-wt-')), 'base');
-    await addWorktree(dir, base, wt);
-    expect(readFileSync(join(wt, 'a.txt'), 'utf8')).toBe('old\n');
-    await linkEnvDirs(dir, wt);
-    expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(true);
-    await removeWorktree(dir, wt);
-    expect(existsSync(wt)).toBe(false);
-    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('new\n');
+    const wtRoot = mkdtempSync(join(tmpdir(), 'firstfail-wt-'));
+    const wt = join(wtRoot, 'base');
+    try {
+      await addWorktree(dir, base, wt);
+      expect(readFileSync(join(wt, 'a.txt'), 'utf8')).toBe('old\n');
+      await linkEnvDirs(dir, wt);
+      expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(true);
+      await removeWorktree(dir, wt);
+      expect(existsSync(wt)).toBe(false);
+      expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('new\n');
+    } finally {
+      rmSync(wtRoot, { recursive: true, force: true });
+    }
   });
 }, 30000);

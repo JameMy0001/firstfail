@@ -1,19 +1,36 @@
 import { parseArgs } from 'node:util';
 import { runCheck } from './check.js';
 import { formatText } from './report.js';
+import type { VerdictResult } from './types.js';
+
+const VERSION = '0.1.0'; // keep in sync with package.json
 
 const USAGE = `Usage: firstfail check [options]
 
 Options:
   --base <ref>             Base git ref (default: origin/main, then main)
   --head <ref>             Head git ref (default: HEAD)
-  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest)
+  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
+                           optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --json                   Print JSON to stdout (human report goes to stderr)
-  --cwd <dir>              Repository directory (default: current directory)`;
+  --cwd <dir>              Repository directory (default: current directory)
+  -h, --help               Show this help
+  -V, --version            Show the version`;
+
+function argError(message: string, json: boolean): void {
+  console.error(message);
+  console.error(USAGE);
+  if (json) {
+    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [] };
+    console.log(JSON.stringify(result));
+  }
+  process.exitCode = 2;
+}
 
 async function main(): Promise<void> {
+  const jsonRequested = process.argv.includes('--json');
   let values: {
     base?: string;
     head?: string;
@@ -22,6 +39,8 @@ async function main(): Promise<void> {
     'allow-import'?: boolean;
     'if-no-tests'?: string;
     cwd?: string;
+    help?: boolean;
+    version?: boolean;
   };
   let positionals: string[];
   try {
@@ -35,27 +54,32 @@ async function main(): Promise<void> {
         'allow-import': { type: 'boolean', default: false },
         'if-no-tests': { type: 'string', default: 'fail' },
         cwd: { type: 'string', default: process.cwd() },
+        help: { type: 'boolean', short: 'h', default: false },
+        version: { type: 'boolean', short: 'V', default: false },
       },
     });
     values = parsed.values;
     positionals = parsed.positionals;
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError(e instanceof Error ? e.message : String(e), jsonRequested);
     return;
   }
 
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
+  if (values.version) {
+    console.log(VERSION);
+    return;
+  }
   if (positionals[0] !== 'check') {
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, values.json === true);
     return;
   }
   const ifNoTests = values['if-no-tests'];
   if (ifNoTests !== 'pass' && ifNoTests !== 'fail') {
-    console.error('--if-no-tests must be "pass" or "fail"');
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError('--if-no-tests must be "pass" or "fail"', values.json === true);
     return;
   }
 
@@ -78,6 +102,11 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  console.error(e instanceof Error ? e.message : String(e));
+  const message = e instanceof Error ? e.message : String(e);
+  console.error(message);
+  if (process.argv.includes('--json')) {
+    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [] };
+    console.log(JSON.stringify(result));
+  }
   process.exitCode = 2;
 });

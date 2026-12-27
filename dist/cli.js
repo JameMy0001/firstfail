@@ -6,10 +6,10 @@ import { parseArgs } from "node:util";
 // src/check.ts
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join as join3 } from "node:path";
+import { dirname, join as join4 } from "node:path";
 
 // src/git.ts
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 var ToolError = class extends Error {
@@ -44,34 +44,29 @@ async function resolveRange(cwd, base, head) {
   return { baseSha: mb.stdout.trim(), headSha: headRes.stdout.trim() };
 }
 async function changedFiles(cwd, baseSha, headSha) {
-  const res = await git(cwd, ["diff", "--name-status", "-M", baseSha, headSha]);
+  const res = await git(cwd, ["diff", "--name-status", "-z", "-M", baseSha, headSha]);
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
+  const tokens = res.stdout.split("\0");
   const files = [];
-  for (const line of res.stdout.split("\n")) {
-    if (!line.trim()) continue;
-    const fields = line.split("	");
-    const code = fields[0];
+  for (let i = 0; i < tokens.length; ) {
+    const code = tokens[i++];
+    if (!code) continue;
     let status;
     let path;
-    if (code.startsWith("R")) {
-      status = "renamed";
-      path = fields[fields.length - 1];
-    } else if (code === "A") {
-      status = "added";
-      path = fields[1];
-    } else if (code === "D") {
-      status = "deleted";
-      path = fields[1];
+    if (code.startsWith("R") || code.startsWith("C")) {
+      status = code.startsWith("R") ? "renamed" : "added";
+      i++;
+      path = tokens[i++] ?? "";
     } else {
-      status = "modified";
-      path = fields[1];
+      status = code === "A" ? "added" : code === "D" ? "deleted" : "modified";
+      path = tokens[i++] ?? "";
     }
-    files.push({ path, status });
+    if (path) files.push({ path, status });
   }
   return files;
 }
 async function addedLines(cwd, baseSha, headSha) {
-  const res = await git(cwd, ["diff", "-U0", "--no-color", "--no-renames", baseSha, headSha]);
+  const res = await git(cwd, ["-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-renames", baseSha, headSha]);
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
   const map = /* @__PURE__ */ new Map();
   let current = null;
@@ -107,6 +102,16 @@ async function removeWorktree(cwd, dir) {
   await git(cwd, ["worktree", "remove", "--force", dir]);
   await git(cwd, ["worktree", "prune"]);
 }
+function removeWorktreeSync(cwd, dir) {
+  try {
+    execFileSync("git", ["worktree", "remove", "--force", dir], { cwd, stdio: "ignore" });
+  } catch {
+  }
+  try {
+    execFileSync("git", ["worktree", "prune"], { cwd, stdio: "ignore" });
+  } catch {
+  }
+}
 async function linkEnvDirs(cwd, worktreeDir) {
   for (const name of ["node_modules", ".venv", "venv"]) {
     const src = join(cwd, name);
@@ -118,14 +123,17 @@ async function linkEnvDirs(cwd, worktreeDir) {
 }
 
 // src/files.ts
+var JS_TEST = /\.(test|spec)\.[cm]?[jt]sx?$/i;
+var JS_EXT = /\.[cm]?[jt]sx?$/i;
+var PY_TEST = /^(?:test_.*|.*_test)\.py$/;
 function isTestFile(path) {
   const norm = path.replace(/\\/g, "/");
   const segments = norm.split("/");
   const base = segments[segments.length - 1];
-  if (segments.includes("tests") || segments.includes("__tests__")) return true;
-  if (/\.(test|spec)\.[cm]?[jt]sx?$/i.test(base)) return true;
-  if (/^test_.*\.py$/.test(base)) return true;
-  if (/^.*_test\.py$/.test(base)) return true;
+  if (segments.includes("__snapshots__")) return false;
+  if (JS_TEST.test(base)) return true;
+  if (PY_TEST.test(base)) return true;
+  if (segments.includes("__tests__") && JS_EXT.test(base)) return true;
   return false;
 }
 function isTestSupportFile(path) {
@@ -137,14 +145,58 @@ function isTestSupportFile(path) {
   return base === "conftest.py";
 }
 
-// src/changed.ts
-var JS_DECL = /^(\s*)(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
-var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
-var DYNAMIC = /\b(?:it|test)\.(?:each|for)\b/;
+// src/source.ts
+var STRINGS = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+function stripLine(line) {
+  return line.replace(STRINGS, '""').replace(/\/\/.*$/, "");
+}
 function indentOf(line) {
   const m = /^\s*/.exec(line);
   return m ? m[0].length : 0;
 }
+function callEndLine(lines, startIdx) {
+  let depth = 0;
+  let opened = false;
+  for (let j = startIdx; j < lines.length; j++) {
+    for (const ch of stripLine(lines[j])) {
+      if (ch === "(") {
+        depth++;
+        opened = true;
+      } else if (ch === ")") {
+        depth--;
+      }
+    }
+    if (opened && depth <= 0) return j;
+  }
+  return lines.length - 1;
+}
+var HOOK = /^\s*(?:beforeEach|beforeAll|afterEach|afterAll)\s*\(/;
+function findHookBlocks(content) {
+  const lines = content.split("\n");
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!HOOK.test(lines[i])) continue;
+    blocks.push({ startLine: i + 1, endLine: callEndLine(lines, i) + 1 });
+  }
+  return blocks;
+}
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function hookFailureLine(content, failureMessage, file) {
+  const base = file.replace(/\\/g, "/").split("/").pop() ?? file;
+  const m = new RegExp(`${escapeRe(base)}:(\\d+):\\d+`).exec(failureMessage);
+  if (!m) return null;
+  const line = Number(m[1]);
+  return findHookBlocks(content).some((b) => line >= b.startLine && line <= b.endLine) ? line : null;
+}
+
+// src/changed.ts
+var JS_DECL = /^(\s*)(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+var JS_DESC = /^(\s*)(?:describe|suite)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
+var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
+var DYNAMIC = /\b(?:it|test)\.(?:each|for)\b/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;
@@ -152,17 +204,57 @@ function trimEnd(lines, startLine, endLine) {
 }
 function findTestBlocks(filePath, content, runner) {
   const lines = content.split("\n");
-  const blocks = [];
   if (runner === "pytest") {
-    const decls2 = [];
+    let currentClass = null;
+    let classIndent = -1;
+    const decls = [];
     for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim() === "") continue;
+      const ind = indentOf(lines[i]);
+      if (classIndent >= 0 && ind <= classIndent) {
+        currentClass = null;
+        classIndent = -1;
+      }
+      const cm = PY_CLASS.exec(lines[i]);
+      if (cm) {
+        currentClass = cm[2];
+        classIndent = cm[1].length;
+        continue;
+      }
       const m = PY_DEF.exec(lines[i]);
       if (!m) continue;
       let startIdx = i;
-      while (startIdx > 0 && lines[startIdx - 1].trimStart().startsWith("@")) startIdx--;
-      decls2.push({ name: m[2], defIdx: i, indent: m[1].length, startLine: startIdx + 1 });
+      let j = i - 1;
+      let depth = 0;
+      while (j >= 0) {
+        const t = lines[j].trim();
+        if (t === "") {
+          if (depth > 0) {
+            j--;
+            continue;
+          }
+          break;
+        }
+        for (const ch of stripLine(t)) {
+          if (")]}".includes(ch)) depth++;
+          else if ("([{".includes(ch)) depth--;
+        }
+        if (depth > 0) {
+          j--;
+          continue;
+        }
+        if (depth === 0 && t.startsWith("@")) {
+          startIdx = j;
+          j--;
+          continue;
+        }
+        break;
+      }
+      const name = currentClass ? `${currentClass}::${m[2]}` : m[2];
+      decls.push({ name, defIdx: i, indent: m[1].length, startLine: startIdx + 1 });
     }
-    for (const d of decls2) {
+    const blocks2 = [];
+    for (const d of decls) {
       let endLine = lines.length;
       for (let j = d.defIdx + 1; j < lines.length; j++) {
         if (lines[j].trim() === "") continue;
@@ -171,26 +263,24 @@ function findTestBlocks(filePath, content, runner) {
           break;
         }
       }
-      blocks.push({ name: d.name, startLine: d.startLine, endLine: trimEnd(lines, d.startLine, endLine) });
+      blocks2.push({ name: d.name, startLine: d.startLine, endLine: trimEnd(lines, d.startLine, endLine) });
     }
-    return blocks;
+    return blocks2;
   }
-  const decls = [];
+  const describes = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = JS_DESC.exec(lines[i]);
+    if (m) describes.push({ title: m[3], startIdx: i, endIdx: callEndLine(lines, i) });
+  }
+  const blocks = [];
   for (let i = 0; i < lines.length; i++) {
     const m = JS_DECL.exec(lines[i]);
-    if (m) decls.push({ name: m[3], idx: i, indent: m[1].length });
-  }
-  for (let k = 0; k < decls.length; k++) {
-    const d = decls[k];
-    let endLine = lines.length;
-    for (let j = k + 1; j < decls.length; j++) {
-      if (decls[j].indent <= d.indent) {
-        endLine = decls[j].idx;
-        break;
-      }
-    }
-    const startLine = d.idx + 1;
-    blocks.push({ name: d.name, startLine, endLine: trimEnd(lines, startLine, endLine) });
+    if (!m) continue;
+    const ancestors = describes.filter((d) => d.startIdx < i && i <= d.endIdx).sort((a, b) => a.startIdx - b.startIdx).map((d) => d.title);
+    const name = [...ancestors, m[3]].join(" ");
+    const startLine = i + 1;
+    const endLine = trimEnd(lines, startLine, callEndLine(lines, i) + 1);
+    blocks.push({ name, startLine, endLine });
   }
   return blocks;
 }
@@ -198,10 +288,15 @@ function findDynamicDeclarations(runner, added, content) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   const msgs = [];
-  for (const ln of [...added].sort((a, b) => a - b)) {
-    const line = lines[ln - 1];
-    if (line !== void 0 && DYNAMIC.test(line)) {
-      msgs.push(`dynamic test declaration at line ${ln} cannot be matched from the diff`);
+  for (let i = 0; i < lines.length; i++) {
+    if (!DYNAMIC.test(stripLine(lines[i]))) continue;
+    const startLine = i + 1;
+    const endLine = callEndLine(lines, i) + 1;
+    for (const ln of added) {
+      if (ln >= startLine && ln <= endLine) {
+        msgs.push(`dynamic test declaration at line ${startLine} cannot be matched from the diff`);
+        break;
+      }
     }
   }
   return msgs;
@@ -217,7 +312,7 @@ function identifyChangedCases(input) {
     cases.push({ file, name });
   };
   for (const tf of input.testFiles) {
-    if (tf.status !== "added" && tf.status !== "modified") continue;
+    if (tf.status === "deleted") continue;
     const fileCases = input.headReport.cases.filter((c) => c.file === tf.path);
     if (tf.status === "added") {
       if (fileCases.length === 0) ambiguous.push(`new test file ${tf.path} has no reported test cases`);
@@ -241,7 +336,7 @@ function identifyChangedCases(input) {
       }
       if (!touched) continue;
       const matched = fileCases.filter(
-        (c) => c.name === block.name || c.name.endsWith(` ${block.name}`) || c.name.startsWith(`${block.name}[`)
+        (c) => c.name === block.name || c.name.startsWith(`${block.name}[`)
       );
       if (matched.length === 0) {
         ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
@@ -250,13 +345,16 @@ function identifyChangedCases(input) {
       }
     }
   }
+  if (cases.length === 0 && ambiguous.length === 0) {
+    ambiguous.push("test files changed but no changed test cases could be identified");
+  }
   return { cases, ambiguous };
 }
 
 // src/runners/js.ts
 import { readFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { existsSync as existsSync2, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, join as join2, relative, resolve } from "node:path";
 function relPath(name, repoDir) {
   const abs = isAbsolute(name) ? name : resolve(repoDir, name);
   let rel = relative(repoDir, abs);
@@ -275,17 +373,30 @@ function parseJsReport(jsonText, repoDir) {
   const fileErrors = [];
   for (const suite of data.testResults ?? []) {
     const file = relPath(suite.name ?? "", repoDir);
+    const assertions = suite.assertionResults ?? [];
+    const hasFailedAssertion = assertions.some((a) => a.status === "failed");
     const message = (suite.message ?? "").trim();
-    if (suite.status === "failed" && message !== "") {
-      fileErrors.push({ file, message });
+    if (suite.status === "failed" && !hasFailedAssertion) {
+      fileErrors.push({ file, message: message || "test suite failed to run" });
     }
-    for (const a of suite.assertionResults ?? []) {
-      const name = a.fullName || a.title || "";
+    let source;
+    const readSource = () => {
+      if (source !== void 0) return source;
+      const full = join2(repoDir, file);
+      source = existsSync2(full) ? readFileSync(full, "utf8") : null;
+      return source;
+    };
+    for (const a of assertions) {
+      const ancestors = a.ancestorTitles ?? [];
+      const name = ancestors.length > 0 && a.title ? [...ancestors, a.title].join(" ") : a.fullName || a.title || "";
       let outcome;
       if (a.status === "passed") {
         outcome = { kind: "PASS" };
       } else if (a.status === "failed") {
-        outcome = { kind: "RED", message: (a.failureMessages ?? []).join("\n") };
+        const messages = a.failureMessages ?? [];
+        const src = readSource();
+        const hookError = src !== null && messages.some((m) => hookFailureLine(src, m, file) !== null);
+        outcome = hookError ? { kind: "LOAD_ERROR", message: messages.join("\n") } : { kind: "RED", message: messages.join("\n") };
       } else {
         outcome = { kind: "SKIP" };
       }
@@ -4549,9 +4660,12 @@ function parsePytestJunit(xml, repoDir) {
   const fileErrors = [];
   for (const suite of suites) {
     for (const tc of toArray(suite.testcase)) {
-      const name = attr(tc, "name");
+      const rawName = attr(tc, "name");
+      const classname = attr(tc, "classname");
+      const cls = classname ? classname.split(".").pop() ?? "" : "";
+      const name = /^[A-Z]/.test(cls) ? `${cls}::${rawName}` : rawName;
       const fileAttr = attr(tc, "file");
-      const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(attr(tc, "classname"), name);
+      const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(classname, rawName);
       if (tc.failure !== void 0) {
         cases.push({ file, name, outcome: { kind: "RED", message: messageOf(tc.failure) } });
       } else if (tc.error !== void 0) {
@@ -4573,7 +4687,12 @@ function parsePytestJunit(xml, repoDir) {
 var pytestAdapter = {
   id: "pytest",
   buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, "-q"],
-  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile2(reportPath, "utf8"), repoDir)
+  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile2(reportPath, "utf8"), repoDir),
+  noReport: ({ stderr, testFiles }) => {
+    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(stderr)) return null;
+    const message = stderr.trim().slice(-1e3) || "pytest collection failed";
+    return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
+  }
 };
 
 // src/runners/index.ts
@@ -4584,9 +4703,9 @@ var adapters = {
 };
 
 // src/runners/detect.ts
-import { existsSync as existsSync2 } from "node:fs";
+import { existsSync as existsSync3 } from "node:fs";
 import { readFile as readFile3 } from "node:fs/promises";
-import { join as join2 } from "node:path";
+import { join as join3 } from "node:path";
 function splitCommand(cmd) {
   const args = [];
   let cur = "";
@@ -4626,14 +4745,14 @@ async function detectRunner(repoDir, testFiles) {
   }
   let pkg;
   try {
-    pkg = JSON.parse(await readFile3(join2(repoDir, "package.json"), "utf8"));
+    pkg = JSON.parse(await readFile3(join3(repoDir, "package.json"), "utf8"));
   } catch {
     return null;
   }
   const deps = { ...pkg.dependencies ?? {}, ...pkg.devDependencies ?? {} };
   const runner = "vitest" in deps ? "vitest" : "jest" in deps ? "jest" : null;
   if (!runner) return null;
-  const has = (name) => existsSync2(join2(repoDir, name));
+  const has = (name) => existsSync3(join3(repoDir, name));
   const prefix = has("pnpm-lock.yaml") ? "pnpm exec" : has("yarn.lock") ? "yarn" : has("bun.lock") || has("bun.lockb") ? "bunx" : "npx";
   return { runner, command: `${prefix} ${runner === "vitest" ? "vitest run" : "jest"}` };
 }
@@ -4667,12 +4786,36 @@ function aggregateVerdict(statuses, opts) {
 
 // src/exec.ts
 import { spawn } from "node:child_process";
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync4 } from "node:fs";
 function emptyReport() {
   return { cases: [], fileErrors: [] };
 }
+var active = /* @__PURE__ */ new Set();
+function killTree(child) {
+  if (child.pid === void 0) return;
+  if (process.platform !== "win32") {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+      return;
+    } catch {
+    }
+  }
+  try {
+    child.kill("SIGKILL");
+  } catch {
+  }
+}
+function killActiveChildren() {
+  for (const child of active) killTree(child);
+}
 function runTests(opts) {
   const argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
+  const env = { ...process.env };
+  while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
+    const token = argv.shift();
+    const eq = token.indexOf("=");
+    env[token.slice(0, eq)] = token.slice(eq + 1);
+  }
   if (argv.length === 0) {
     return Promise.resolve({ report: emptyReport(), infraError: "empty test command" });
   }
@@ -4689,13 +4832,19 @@ function runTests(opts) {
     };
     let child;
     try {
-      child = spawn(argv[0], argv.slice(1), { cwd: opts.cwd, stdio: ["ignore", "pipe", "pipe"] });
+      child = spawn(argv[0], argv.slice(1), {
+        cwd: opts.cwd,
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+        detached: process.platform !== "win32"
+      });
     } catch (e) {
       done({ report: emptyReport(), infraError: `failed to start test command: ${e instanceof Error ? e.message : String(e)}` });
       return;
     }
+    active.add(child);
     timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      killTree(child);
       done({ report: emptyReport(), infraError: `timed out after ${timeoutMs}ms` });
     }, timeoutMs);
     child.stdout?.resume();
@@ -4703,11 +4852,18 @@ function runTests(opts) {
       stderr = (stderr + d.toString()).slice(-4e3);
     });
     child.on("error", (err) => {
+      active.delete(child);
       done({ report: emptyReport(), infraError: `failed to start test command: ${err.message}` });
     });
     child.on("close", (code) => {
+      active.delete(child);
       if (settled) return;
-      if (!existsSync3(opts.reportPath)) {
+      if (!existsSync4(opts.reportPath)) {
+        const fallback = opts.adapter.noReport?.({ stderr, exitCode: code, testFiles: opts.testFiles });
+        if (fallback) {
+          done({ report: fallback });
+          return;
+        }
         done({
           report: emptyReport(),
           infraError: `test runner exited with code ${code} without writing a report${stderr.trim() ? `: ${stderr.trim()}` : ""}`
@@ -4758,7 +4914,7 @@ async function runCheck(opts) {
   const fail = (reason) => errorResult(reason, baseSha, headSha);
   try {
     const changed = await changedFiles(cwd, baseSha, headSha);
-    const relevant = changed.filter((f) => f.status === "added" || f.status === "modified");
+    const relevant = changed.filter((f) => f.status !== "deleted");
     const testFiles = relevant.filter((f) => isTestFile(f.path));
     const support = relevant.filter((f) => isTestSupportFile(f.path));
     if (testFiles.length === 0) {
@@ -4772,9 +4928,21 @@ async function runCheck(opts) {
     }
     const adapter = adapters[runnerId];
     const testPaths = testFiles.map((f) => f.path);
-    const tempRoot = mkdtempSync(join3(tmpdir(), "firstfail-"));
-    const baseDir = join3(tempRoot, "base");
-    const headDir = join3(tempRoot, "head");
+    const tempRoot = mkdtempSync(join4(tmpdir(), "firstfail-"));
+    const baseDir = join4(tempRoot, "base");
+    const headDir = join4(tempRoot, "head");
+    const cleanupSync = () => {
+      killActiveChildren();
+      removeWorktreeSync(cwd, baseDir);
+      removeWorktreeSync(cwd, headDir);
+      rmSync(tempRoot, { recursive: true, force: true });
+    };
+    const onSignal = (signal) => {
+      cleanupSync();
+      process.exit(signal === "SIGINT" ? 130 : 143);
+    };
+    process.once("SIGINT", onSignal);
+    process.once("SIGTERM", onSignal);
     try {
       await addWorktree(cwd, baseSha, baseDir);
       await addWorktree(cwd, headSha, headDir);
@@ -4782,7 +4950,7 @@ async function runCheck(opts) {
       await linkEnvDirs(cwd, headDir);
       for (const f of support) {
         const content = await readAt(cwd, headSha, f.path);
-        const dest = join3(baseDir, f.path);
+        const dest = join4(baseDir, f.path);
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, content);
       }
@@ -4791,7 +4959,7 @@ async function runCheck(opts) {
         adapter,
         testFiles: testPaths,
         cwd: baseDir,
-        reportPath: join3(tempRoot, "base-report.json"),
+        reportPath: join4(tempRoot, "base-report.json"),
         timeoutMs: opts.timeoutMs
       });
       const headRun = await runTests({
@@ -4799,7 +4967,7 @@ async function runCheck(opts) {
         adapter,
         testFiles: testPaths,
         cwd: headDir,
-        reportPath: join3(tempRoot, "head-report.json"),
+        reportPath: join4(tempRoot, "head-report.json"),
         timeoutMs: opts.timeoutMs
       });
       if (baseRun.infraError) return fail(`base test run failed: ${baseRun.infraError}`);
@@ -4829,11 +4997,15 @@ async function runCheck(opts) {
       const cases = seeds.map((seed) => {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, "base");
         const head = resolveOutcome(headRun.report, seed.file, seed.name, "head");
-        return { ...seed, base, head, status: classifyCase(base, head) };
+        let status = classifyCase(base, head);
+        if (allowImport && status === "DEPENDS_ON_CHANGE") status = "PROVEN";
+        return { ...seed, base, head, status };
       });
       const agg = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
       return { ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
     } finally {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
       await removeWorktree(cwd, baseDir);
       await removeWorktree(cwd, headDir);
       rmSync(tempRoot, { recursive: true, force: true });
@@ -4856,17 +5028,31 @@ function formatText(result) {
 }
 
 // src/cli.ts
+var VERSION = "0.1.0";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
   --base <ref>             Base git ref (default: origin/main, then main)
   --head <ref>             Head git ref (default: HEAD)
-  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest)
+  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
+                           optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --json                   Print JSON to stdout (human report goes to stderr)
-  --cwd <dir>              Repository directory (default: current directory)`;
+  --cwd <dir>              Repository directory (default: current directory)
+  -h, --help               Show this help
+  -V, --version            Show the version`;
+function argError(message, json) {
+  console.error(message);
+  console.error(USAGE);
+  if (json) {
+    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [] };
+    console.log(JSON.stringify(result));
+  }
+  process.exitCode = 2;
+}
 async function main() {
+  const jsonRequested = process.argv.includes("--json");
   let values;
   let positionals;
   try {
@@ -4879,27 +5065,32 @@ async function main() {
         json: { type: "boolean", default: false },
         "allow-import": { type: "boolean", default: false },
         "if-no-tests": { type: "string", default: "fail" },
-        cwd: { type: "string", default: process.cwd() }
+        cwd: { type: "string", default: process.cwd() },
+        help: { type: "boolean", short: "h", default: false },
+        version: { type: "boolean", short: "V", default: false }
       }
     });
     values = parsed.values;
     positionals = parsed.positionals;
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError(e instanceof Error ? e.message : String(e), jsonRequested);
+    return;
+  }
+  if (values.help) {
+    console.log(USAGE);
+    return;
+  }
+  if (values.version) {
+    console.log(VERSION);
     return;
   }
   if (positionals[0] !== "check") {
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, values.json === true);
     return;
   }
   const ifNoTests = values["if-no-tests"];
   if (ifNoTests !== "pass" && ifNoTests !== "fail") {
-    console.error('--if-no-tests must be "pass" or "fail"');
-    console.error(USAGE);
-    process.exitCode = 2;
+    argError('--if-no-tests must be "pass" or "fail"', values.json === true);
     return;
   }
   const result = await runCheck({
@@ -4920,6 +5111,11 @@ async function main() {
   process.exitCode = result.exitCode;
 }
 main().catch((e) => {
-  console.error(e instanceof Error ? e.message : String(e));
+  const message = e instanceof Error ? e.message : String(e);
+  console.error(message);
+  if (process.argv.includes("--json")) {
+    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [] };
+    console.log(JSON.stringify(result));
+  }
   process.exitCode = 2;
 });

@@ -1,0 +1,81 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
+import { createRepo, commitFiles, cleanupTempRepos } from './helpers/gitRepo.js';
+
+const projectRoot = resolve(import.meta.dirname, '..');
+const vitestCmd = `node ${join(projectRoot, 'node_modules/vitest/vitest.mjs')} run`;
+let outDir: string;
+let cli: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), 'firstfail-cli-'));
+  cli = join(outDir, 'cli.js');
+  await build({
+    entryPoints: [join(projectRoot, 'src/cli.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node20',
+    banner: { js: '#!/usr/bin/env node' },
+    outfile: cli,
+    logLevel: 'silent',
+  });
+});
+
+afterAll(() => {
+  cleanupTempRepos();
+  rmSync(outDir, { recursive: true, force: true });
+});
+
+function run(cwd: string, args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+}
+
+describe('CLI', () => {
+  it('prints help and version with exit 0, and usage with exit 2 when no command is given', () => {
+    const help = run(projectRoot, ['--help']);
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain('Usage: firstfail check');
+    const version = run(projectRoot, ['--version']);
+    expect(version.status).toBe(0);
+    expect(version.stdout.trim()).toBe('0.1.0');
+    const none = run(projectRoot, []);
+    expect(none.status).toBe(2);
+    expect(none.stderr).toContain('Usage: firstfail check');
+  });
+
+  it('writes JSON to stdout and the human report to stderr in --json mode', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', 'main~1', '--json', '--test-cmd', vitestCmd]);
+    expect(res.status).toBe(1);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 1 });
+    expect(res.stderr).toContain('firstfail: NO_TESTS (exit 1)');
+  });
+
+  it('emits a JSON error object for argument errors when --json is passed', () => {
+    const res = run(projectRoot, ['check', '--nope', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+  });
+
+  it('runs a check end to end, including KEY=VALUE prefixes in --test-cmd', () => {
+    const dir = createRepo({
+      'package.json': JSON.stringify({ type: 'module' }),
+      '.gitignore': 'node_modules\n',
+      'src/cart.js': 'export function total(qty) { return qty * 100; }\n',
+    });
+    symlinkSync(join(projectRoot, 'node_modules'), join(dir, 'node_modules'), 'dir');
+    commitFiles(dir, {
+      'src/cart.js': 'export function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; }\n',
+      'test/cart.test.js': "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('discounts', () => { expect(total(2)).toBe(180); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', `FIRSTFAIL_ENV_PROBE=1 ${vitestCmd}`]);
+    expect(res.stdout).toContain('firstfail: PROVEN (exit 0)');
+    expect(res.status).toBe(0);
+  }, 90000);
+});

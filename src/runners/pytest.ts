@@ -63,9 +63,14 @@ export function parsePytestJunit(xml: string, repoDir: string): RunnerReport {
   const fileErrors: FileError[] = [];
   for (const suite of suites) {
     for (const tc of toArray(suite.testcase as Node | Node[])) {
-      const name = attr(tc, 'name');
+      const rawName = attr(tc, 'name');
+      const classname = attr(tc, 'classname');
+      const cls = classname ? classname.split('.').pop() ?? '' : '';
+      // pytest classes are Test*; qualify the case so same-named methods in
+      // different classes stay distinct.
+      const name = /^[A-Z]/.test(cls) ? `${cls}::${rawName}` : rawName;
       const fileAttr = attr(tc, 'file');
-      const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(attr(tc, 'classname'), name);
+      const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(classname, rawName);
       if (tc.failure !== undefined) {
         cases.push({ file, name, outcome: { kind: 'RED', message: messageOf(tc.failure) } });
       } else if (tc.error !== undefined) {
@@ -89,4 +94,10 @@ export const pytestAdapter: RunnerAdapter = {
   id: 'pytest',
   buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, '-q'],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir),
+  noReport: ({ stderr, testFiles }) => {
+    // A conftest import failure aborts collection before pytest writes JUnit XML.
+    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(stderr)) return null;
+    const message = stderr.trim().slice(-1000) || 'pytest collection failed';
+    return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
+  },
 };

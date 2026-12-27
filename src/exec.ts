@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { splitCommand } from './runners/detect.js';
 import type { RunnerAdapter } from './runners/types.js';
@@ -17,8 +17,39 @@ function emptyReport(): RunnerReport {
   return { cases: [], fileErrors: [] };
 }
 
+const active = new Set<ChildProcess>();
+
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+      return;
+    } catch {
+      // fall through to direct kill
+    }
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    // already gone
+  }
+}
+
+// Used by signal handlers so in-flight runners do not outlive firstfail.
+export function killActiveChildren(): void {
+  for (const child of active) killTree(child);
+}
+
 export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport; infraError?: string }> {
   const argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  // Leading KEY=VALUE tokens are treated as environment overrides.
+  while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
+    const token = argv.shift() as string;
+    const eq = token.indexOf('=');
+    env[token.slice(0, eq)] = token.slice(eq + 1);
+  }
   if (argv.length === 0) {
     return Promise.resolve({ report: emptyReport(), infraError: 'empty test command' });
   }
@@ -33,15 +64,21 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       if (timer) clearTimeout(timer);
       resolve(r);
     };
-    let child;
+    let child: ChildProcess;
     try {
-      child = spawn(argv[0], argv.slice(1), { cwd: opts.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(argv[0], argv.slice(1), {
+        cwd: opts.cwd,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: process.platform !== 'win32',
+      });
     } catch (e) {
       done({ report: emptyReport(), infraError: `failed to start test command: ${e instanceof Error ? e.message : String(e)}` });
       return;
     }
+    active.add(child);
     timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      killTree(child);
       done({ report: emptyReport(), infraError: `timed out after ${timeoutMs}ms` });
     }, timeoutMs);
     child.stdout?.resume();
@@ -49,11 +86,18 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       stderr = (stderr + d.toString()).slice(-4000);
     });
     child.on('error', (err) => {
+      active.delete(child);
       done({ report: emptyReport(), infraError: `failed to start test command: ${err.message}` });
     });
     child.on('close', (code) => {
+      active.delete(child);
       if (settled) return;
       if (!existsSync(opts.reportPath)) {
+        const fallback = opts.adapter.noReport?.({ stderr, exitCode: code, testFiles: opts.testFiles });
+        if (fallback) {
+          done({ report: fallback });
+          return;
+        }
         done({
           report: emptyReport(),
           infraError: `test runner exited with code ${code} without writing a report${stderr.trim() ? `: ${stderr.trim()}` : ''}`,
