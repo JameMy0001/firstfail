@@ -2,6 +2,17 @@
   "name": "firstfail",
   "version": "0.1.0",
   "description": "Prove the tests in your pull request actually test something.",
+  "keywords": [
+    "testing",
+    "ai",
+    "ai-agents",
+    "pull-request",
+    "github-action",
+    "tdd",
+    "vitest",
+    "jest",
+    "pytest"
+  ],
   "type": "module",
   "license": "MIT",
   "engines": {

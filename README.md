@@ -1,0 +1,153 @@
+# firstfail
+
+Prove the tests in your pull request actually test something.
+
+[![npm version](https://img.shields.io/npm/v/firstfail.svg)](https://www.npmjs.com/package/firstfail)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+```text
+$ firstfail check --base origin/main
+firstfail: VACUOUS (exit 1) — 1 changed test(s): 1 VACUOUS
+base 1ea965c → head 6c4e8a0
+  VACUOUS           test/cart.test.js › total of one (base: PASS, head: PASS)
+
+$ firstfail check --base origin/main
+firstfail: PROVEN (exit 0) — 1 changed test(s): 1 PROVEN
+base 3a1f6f2 → head 1ea965c
+  PROVEN            test/cart.test.js › cart discounts two or more (base: RED, head: PASS)
+```
+
+## Why
+
+AI coding agents write the fix and the tests together. A new test that passes on the first try, and would have passed on the old code too, proves nothing.
+
+firstfail runs only the test cases a PR added or touched against two commits: the merge-base (`base`) and the PR head (`head`). A changed test case counts as proof only when it fails on base and passes on head.
+
+- Not a linter.
+- Not a security scanner.
+- Not mutation testing.
+- Deterministic: no LLM, no API key, no network calls.
+
+## Quick start
+
+```bash
+npx firstfail check --base origin/main
+```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--base <ref>` | `origin/main`, then `main` | Base ref; firstfail compares against the merge-base with head |
+| `--head <ref>` | `HEAD` | Head ref |
+| `--test-cmd <cmd>` | auto-detected | Runner-level command (e.g. `npx vitest run`) |
+| `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
+| `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
+| `--json` | off | Print machine-readable JSON to stdout (human report goes to stderr) |
+| `--cwd <dir>` | current directory | Repository directory |
+
+Requirements: git, Node.js ≥ 20, and your test runner already installed in the repo.
+
+Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`, or `DEPENDS_ON_CHANGE` with `--allow-import`); `1` for the other non-passing verdicts; `2` for `ERROR`.
+
+## Supported runners
+
+| Runner | Example `--test-cmd` | Structured report |
+|---|---|---|
+| vitest | `npx vitest run` | `--reporter=json` |
+| jest | `npx jest` | `--json` |
+| pytest | `python3 -m pytest` | `--junitxml` |
+
+`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise vitest or jest from `package.json` dependencies, with `pnpm exec` / `yarn` / `bunx` / `npx` chosen from the lockfile.
+
+## Verdicts
+
+| Verdict | Meaning | Exit |
+|---|---|---|
+| `PROVEN` | Every changed test case that ran proves the change | 0 |
+| `PARTIAL` | Some changed test cases prove the change, some do not (vacuous, skipped, or only import-dependent) | 1 |
+| `DEPENDS_ON_CHANGE` | Every changed test case is only import-dependent | 1 (0 with `--allow-import`) |
+| `VACUOUS` | Changed tests pass on the old code too; nothing is proven | 1 |
+| `BROKEN` | A changed test fails or fails to load on the head commit | 1 |
+| `UNVERIFIED` | Changed tests exist but none of them actually ran on head | 1 |
+| `NO_TESTS` | No test file or test case changed in the diff | per `--if-no-tests` (default 1) |
+| `ERROR` | Cannot decide because of tooling or environment | 2 |
+
+Per changed test case:
+
+| Status | Base | Head |
+|---|---|---|
+| `PROVEN` | assertion/runtime failure (`RED`) | `PASS` |
+| `DEPENDS_ON_CHANGE` | load/import/hook failure (`LOAD_ERROR`) | `PASS` |
+| `VACUOUS` | `PASS` | `PASS` |
+| `BROKEN` | anything | `RED` or `LOAD_ERROR` |
+| `UNVERIFIED` | anything | `SKIP` or missing |
+| `ERROR` | `INFRA_ERROR` | `INFRA_ERROR` |
+
+An assertion failure or exception thrown while the test body runs counts as `RED`. A file-level import/collection error or a hook/fixture setup error counts as `LOAD_ERROR`, which is never proof unless you pass `--allow-import`. Timeouts and runner crashes are `INFRA_ERROR`.
+
+## GitHub Actions
+
+```yaml
+name: firstfail
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  firstfail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: YOUR_GITHUB_USER/firstfail@v0.1.0
+        with:
+          comment: true
+```
+
+Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `comment`. Outputs: `verdict`, `exit-code`. The result is always written to the job summary.
+
+- Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories into its temporary worktrees.
+- Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.
+- Fork PRs receive a read-only `GITHUB_TOKEN`. The verdict, job summary, and exit code still work, but the PR comment cannot be posted (that step is non-fatal). This is expected; do not work around it with `pull_request_target`.
+- `comment: true` posts a PR comment and updates it on later pushes (same-repo PRs with `pull-requests: write`).
+
+## How it works
+
+1. Resolve `base` to the merge-base of base and head, diff base..head, and pick the added or modified test files (plus test support files such as fixtures, helpers, and `conftest.py`).
+2. Identify the changed test cases: every case in a new test file, and only the test blocks that received added lines in a modified file. Untouched cases in the same file are ignored.
+3. Create temporary git worktrees at base and head. Overlay the changed test and support files from head onto the base worktree.
+4. Run the same changed test files on both worktrees with your runner and parse the structured report from each.
+5. Classify each changed test case and aggregate the verdict. Temporary worktrees are removed even on failure.
+
+## Limitations
+
+- Only added or modified files are considered; deleted test files are ignored, and renamed test files are not treated as changed tests in v0.1.
+- Dynamic test declarations in JS/TS (`it.each`, `test.for`) that are added in a modified file cannot be matched back to the diff and produce `ERROR`. Parametrized pytest functions are matched by name prefix (`test_x` → `test_x[...]`).
+- Tests must run from the repository root (or `--cwd`). Monorepo package mapping is not supported.
+- firstfail does not install dependencies or provision services. Missing tools, databases, or environment variables surface as `LOAD_ERROR` or `ERROR`.
+- Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
+- A base run that fails to load a module that exists only on head is reported as `DEPENDS_ON_CHANGE`, not `PROVEN`, unless you pass `--allow-import`.
+- If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.
+
+## Development
+
+```bash
+npm test
+npm run typecheck
+npm run build
+```
+
+`npm run build` bundles the CLI to `dist/cli.js`; run it before invoking `dist/cli.js` or the action locally.
+
+## License
+
+MIT

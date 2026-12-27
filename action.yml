@@ -1,0 +1,76 @@
+name: firstfail
+description: Prove a PR's changed tests fail before the change and pass after it.
+branding:
+  icon: check-circle
+  color: red
+inputs:
+  base:
+    description: Base git ref. Defaults to origin/<PR base branch>.
+    required: false
+    default: ''
+  test-cmd:
+    description: Runner-level test command (vitest, jest, or pytest).
+    required: false
+    default: ''
+  allow-import:
+    description: Treat import/load failures on base as proof.
+    required: false
+    default: 'false'
+  if-no-tests:
+    description: Exit behavior when no test files changed (pass or fail).
+    required: false
+    default: 'fail'
+  comment:
+    description: Post or update a PR comment (same-repo PRs with pull-requests write only).
+    required: false
+    default: 'false'
+outputs:
+  verdict:
+    description: The firstfail verdict.
+    value: ${{ steps.run.outputs.verdict }}
+  exit-code:
+    description: The firstfail exit code (0, 1, or 2).
+    value: ${{ steps.run.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_TEST_CMD: ${{ inputs.test-cmd }}
+        INPUT_ALLOW_IMPORT: ${{ inputs.allow-import }}
+        INPUT_IF_NO_TESTS: ${{ inputs.if-no-tests }}
+        PR_BASE_REF: ${{ github.base_ref }}
+      run: |
+        set +e
+        OUT="$RUNNER_TEMP/firstfail"
+        mkdir -p "$OUT"
+        BASE="$INPUT_BASE"
+        if [ -z "$BASE" ]; then BASE="origin/$PR_BASE_REF"; fi
+        ARGS=(check --cwd "$GITHUB_WORKSPACE" --base "$BASE" --head HEAD --if-no-tests "$INPUT_IF_NO_TESTS" --json)
+        if [ "$INPUT_ALLOW_IMPORT" = "true" ]; then ARGS+=(--allow-import); fi
+        if [ -n "$INPUT_TEST_CMD" ]; then ARGS+=(--test-cmd "$INPUT_TEST_CMD"); fi
+        node "$GITHUB_ACTION_PATH/dist/cli.js" "${ARGS[@]}" > "$OUT/result.json" 2> "$OUT/report.txt"
+        code=$?
+        verdict=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).verdict)}catch{console.log('ERROR')}" "$OUT/result.json")
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        { echo "### firstfail: $verdict"; echo '```'; cat "$OUT/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit 0
+    - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: |
+        OUT="$RUNNER_TEMP/firstfail"
+        { echo '<!-- firstfail -->'; echo '### firstfail'; echo '```'; cat "$OUT/report.txt"; echo '```'; } > "$OUT/comment.md"
+        gh pr comment "$PR_NUMBER" --edit-last --body-file "$OUT/comment.md" \
+          || gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
+    - if: ${{ steps.run.outputs.exit-code != '0' }}
+      shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "${CODE:-1}"
