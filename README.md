@@ -113,8 +113,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: JameMy0001/firstfail@v0.1.0
+      - uses: JameMy0001/firstfail@v0.1.1
         with:
+          if-no-tests: pass
           comment: true
 ```
 
@@ -124,6 +125,7 @@ Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `comment`. Out
 - Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.
 - Fork PRs receive a read-only `GITHUB_TOKEN`. The verdict, job summary, and exit code still work, but the PR comment cannot be posted (that step is non-fatal). This is expected; do not work around it with `pull_request_target`.
 - `comment: true` posts a PR comment and updates it on later pushes (same-repo PRs with `pull-requests: write`).
+- Docs-only PRs change no tests, so the default `if-no-tests: fail` fails them. Set `if-no-tests: pass` if you want those PRs to pass (this repository does that in its own workflow).
 
 ## How it works
 
