@@ -1,0 +1,32 @@
+name: Bug report
+description: Something behaved differently than the README says
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Paste the firstfail output (or the `--json` output) and the verdict you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Runner (vitest, jest, or pytest), the command you ran, and the smallest test change that shows the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: firstfail version
+      description: Output of `firstfail --version`
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node version, and test runner version
+    validations:
+      required: true

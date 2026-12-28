@@ -20,7 +20,7 @@ async function verifyRef(cwd: string, ref: string): Promise<boolean> {
 }
 
 export async function defaultBase(cwd: string): Promise<string> {
-  for (const candidate of ['origin/main', 'main']) {
+  for (const candidate of ['origin/main', 'main', 'origin/master', 'master']) {
     if (await verifyRef(cwd, candidate)) return candidate;
   }
   throw new ToolError('no base branch found; pass --base');

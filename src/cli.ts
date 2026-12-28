@@ -12,7 +12,7 @@ const VERSION: string = typeof __FIRSTFAIL_VERSION__ === 'string' ? __FIRSTFAIL_
 const USAGE = `Usage: firstfail check [options]
 
 Options:
-  --base <ref>             Base git ref (default: origin/main, then main)
+  --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
   --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
                            optionally prefixed with KEY=VALUE environment overrides

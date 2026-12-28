@@ -36,7 +36,7 @@ npx firstfail check --base origin/main
 
 | Flag | Default | What it does |
 |---|---|---|
-| `--base <ref>` | `origin/main`, then `main` | Base ref; firstfail compares against the merge-base with head |
+| `--base <ref>` | `origin/main`, then `main`, then `origin/master`, then `master` | Base ref; firstfail compares against the merge-base with head |
 | `--head <ref>` | `HEAD` | Head ref |
 | `--test-cmd <cmd>` | auto-detected | Runner-level command (e.g. `npx vitest run`); leading `KEY=VALUE` env prefixes are supported |
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |

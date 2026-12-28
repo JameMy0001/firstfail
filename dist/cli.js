@@ -27,7 +27,7 @@ async function verifyRef(cwd, ref) {
   return res.code === 0 && res.stdout.trim() !== "";
 }
 async function defaultBase(cwd) {
-  for (const candidate of ["origin/main", "main"]) {
+  for (const candidate of ["origin/main", "main", "origin/master", "master"]) {
     if (await verifyRef(cwd, candidate)) return candidate;
   }
   throw new ToolError("no base branch found; pass --base");
@@ -5032,7 +5032,7 @@ var VERSION = true ? "0.1.0" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
-  --base <ref>             Base git ref (default: origin/main, then main)
+  --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
   --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
                            optionally prefixed with KEY=VALUE environment overrides
