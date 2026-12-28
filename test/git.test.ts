@@ -17,6 +17,17 @@ describe('git utilities', () => {
     expect(await defaultBase(dir)).toBe('main');
     await expect(resolveRange(dir, 'nope', 'main')).rejects.toBeInstanceOf(ToolError);
   });
+  it('defaultBase falls back to master when main is missing', async () => {
+    const dir = createRepo({ 'a.txt': 'a\n' });
+    gitOut(dir, ['branch', '-m', 'main', 'master']);
+    expect(await defaultBase(dir)).toBe('master');
+  });
+  it('defaultBase prefers origin/master over local master', async () => {
+    const dir = createRepo({ 'a.txt': 'a\n' });
+    gitOut(dir, ['branch', '-m', 'main', 'master']);
+    gitOut(dir, ['update-ref', 'refs/remotes/origin/master', 'HEAD']);
+    expect(await defaultBase(dir)).toBe('origin/master');
+  });
   it('changedFiles maps added, modified, deleted, renamed', async () => {
     const dir = createRepo({ 'a.txt': 'one\n', 'old.txt': 'same\n', 'gone.txt': 'x\n' });
     const base = gitOut(dir, ['rev-parse', 'HEAD']);
