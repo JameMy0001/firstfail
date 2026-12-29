@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import {
   addWorktree,
   addedLines,
@@ -15,7 +15,7 @@ import {
 import { isTestFile, isTestSupportFile } from './files.js';
 import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
-import { detectRunner, runnerFromCommand } from './runners/detect.js';
+import { detectRunnerPlan, runnerFromCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
@@ -98,19 +98,30 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     }
 
     const testPaths = testFiles.map((f) => f.path);
-    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
-    const runnerId = command ? runnerFromCommand(command) : null;
-    if (!command) {
-      const py = testPaths.filter((p) => p.toLowerCase().endsWith('.py'));
-      if (py.length > 0 && py.length < testPaths.length) {
-        return fail('mixed Python and JS changed test files are not supported; run them separately');
+    interface PlannedRun {
+      runner: keyof typeof adapters;
+      command: string;
+      cwd: string;
+      testFiles: string[];
+    }
+    let runs: PlannedRun[];
+    if (testCmdArg) {
+      const runner = runnerFromCommand(testCmdArg);
+      if (!runner) {
+        return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest)`);
       }
-      return fail('cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd');
+      runs = [{ runner, command: testCmdArg, cwd: '', testFiles: testPaths }];
+    } else {
+      const plan = await detectRunnerPlan(cwd, testPaths);
+      if (!plan || plan.length === 0) {
+        const py = testPaths.filter((p) => p.toLowerCase().endsWith('.py'));
+        if (py.length > 0 && py.length < testPaths.length) {
+          return fail('mixed Python and JS changed test files are not supported; run them separately');
+        }
+        return fail('cannot determine a supported test command (vitest, jest, mocha, pytest); pass --test-cmd');
+      }
+      runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? '', testFiles: p.testFiles }));
     }
-    if (!runnerId) {
-      return fail(`unsupported test command "${command}" (supported: vitest, jest, pytest)`);
-    }
-    const adapter = adapters[runnerId];
 
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');
@@ -130,8 +141,9 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     try {
       await addWorktree(cwd, baseSha, baseDir);
       await addWorktree(cwd, headSha, headDir);
-      await linkEnvDirs(cwd, baseDir);
-      await linkEnvDirs(cwd, headDir);
+      const packageDirs = [...new Set(runs.map((r) => r.cwd).filter((d) => d !== ''))];
+      await linkEnvDirs(cwd, baseDir, packageDirs);
+      await linkEnvDirs(cwd, headDir, packageDirs);
 
       for (const f of support) {
         const content = await readAt(cwd, headSha, f.path);
@@ -140,16 +152,39 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         writeFileSync(dest, content);
       }
 
-      const baseRun = await runTests({
-        command, adapter, testFiles: testPaths, cwd: baseDir,
-        reportPath: join(tempRoot, 'base-report.json'), timeoutMs: opts.timeoutMs,
-      });
-      const headRun = await runTests({
-        command, adapter, testFiles: testPaths, cwd: headDir,
-        reportPath: join(tempRoot, 'head-report.json'), timeoutMs: opts.timeoutMs,
-      });
+      const runSide = async (
+        side: 'base' | 'head',
+        sideDir: string,
+      ): Promise<{ report: RunnerReport; infraError?: string }> => {
+        const merged: RunnerReport = { cases: [], fileErrors: [] };
+        for (let i = 0; i < runs.length; i++) {
+          const run = runs[i];
+          const runCwd = run.cwd ? join(sideDir, run.cwd) : sideDir;
+          const runTestFiles = run.cwd
+            ? run.testFiles.map((f) => relative(runCwd, join(sideDir, f)).replace(/\\/g, '/'))
+            : run.testFiles;
+          const res = await runTests({
+            command: run.command,
+            adapter: adapters[run.runner],
+            testFiles: runTestFiles,
+            reportTestFiles: run.testFiles,
+            cwd: runCwd,
+            reportRoot: sideDir,
+            reportPath: join(tempRoot, `${side}-report-${i}.json`),
+            timeoutMs: opts.timeoutMs,
+          });
+          if (res.infraError) return { report: merged, infraError: res.infraError };
+          merged.cases.push(...res.report.cases);
+          merged.fileErrors.push(...res.report.fileErrors);
+        }
+        return { report: merged };
+      };
+
+      const baseRun = await runSide('base', baseDir);
       if (baseRun.infraError) return fail(`base test run failed: ${baseRun.infraError}`);
+      const headRun = await runSide('head', headDir);
       if (headRun.infraError) return fail(`head test run failed: ${headRun.infraError}`);
+      const runnerId = runs[0].runner;
 
       const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
       if (headFileError) {

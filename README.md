@@ -88,9 +88,10 @@ Example (`--format json`):
 |---|---|---|
 | vitest | `npx vitest run` | `--reporter=json` |
 | jest | `npx jest` | `--json` |
+| mocha | `npx mocha` | `--reporter json` |
 | pytest | `python3 -m pytest` | `--junitxml` |
 
-`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Leading `KEY=VALUE` pairs before the runner command are passed to the runner process (for example `CI=1 npx vitest run`). Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise vitest or jest from `package.json` dependencies, with `pnpm exec` / `yarn` / `bunx` / `npx` chosen from the lockfile.
+`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Leading `KEY=VALUE` pairs before the runner command are passed to the runner process (for example `CI=1 npx vitest run`). Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise it finds the runner from the nearest `package.json` around each changed JS/TS test file (walking up to the repository root if a workspace package does not declare one). Each workspace package runs in the directory whose `package.json` declares vitest, jest, or mocha, and `pnpm exec` / `yarn` / `bunx` / `npx` is chosen from the nearest lockfile. Mocha suites may use `describe`/`context` and `it`/`specify`.
 
 ## Verdicts
 
@@ -173,7 +174,7 @@ Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `co
 - Dynamic test declarations in JS/TS (`it.each`, `test.for`) that are touched in a modified file cannot be matched back to the diff and produce `ERROR`. A modified test file with no identifiable changed test case also produces `ERROR` (vacuous changes must not count as proof). Parametrized pytest functions are matched by name prefix (`test_x` → `test_x[...]`).
 - Hook/fixture/setup failures are classified as `LOAD_ERROR` (not proof). Pytest conftest/collection import failures with no JUnit report are surfaced as file-level `LOAD_ERROR`.
 - Adding a new module that is imported only on head is `DEPENDS_ON_CHANGE` (proof only with `--allow-import`). Adding a new named export to an existing module can look like a test-body `RED` in some runners (for example vitest resolves the missing export to `undefined`, causing a runtime error in the test), so it may be reported as `PROVEN` without `--allow-import`.
-- Tests must run from the repository root (or `--cwd`). Monorepo package mapping is not supported.
+- Monorepos are supported for JS/TS test files: each changed test file is mapped to the nearest `package.json` that declares vitest, jest, or mocha, and one runner process runs per package directory (package-level `node_modules` directories are symlinked into the temporary worktrees). A package with no supported runner in its own or an ancestor `package.json` produces `ERROR` unless you pass `--test-cmd`. Pytest runs from the repository root (or `--cwd`).
 - firstfail does not install dependencies or provision services. Missing tools, databases, or environment variables surface as `LOAD_ERROR` or `ERROR`.
 - Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
 - If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.

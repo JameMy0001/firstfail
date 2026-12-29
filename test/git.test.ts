@@ -86,4 +86,21 @@ describe('git utilities', () => {
       rmSync(wtRoot, { recursive: true, force: true });
     }
   });
+  it('links workspace package node_modules into worktrees', async () => {
+    const dir = createRepo({ 'packages/a/package.json': '{"name":"a"}\n' });
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    mkdirSync(join(dir, 'node_modules'));
+    mkdirSync(join(dir, 'packages/a/node_modules'), { recursive: true });
+    const wtRoot = mkdtempSync(join(tmpdir(), 'firstfail-wt-'));
+    const wt = join(wtRoot, 'base');
+    try {
+      await addWorktree(dir, base, wt);
+      await linkEnvDirs(dir, wt, ['packages/a']);
+      expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(true);
+      expect(lstatSync(join(wt, 'packages/a/node_modules')).isSymbolicLink()).toBe(true);
+      await removeWorktree(dir, wt);
+    } finally {
+      rmSync(wtRoot, { recursive: true, force: true });
+    }
+  });
 }, 30000);

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { RunnerId } from '../types.js';
 
 export function splitCommand(cmd: string): string[] {
@@ -34,36 +34,126 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
   const lower = cmd.toLowerCase();
   if (lower.includes('vitest')) return 'vitest';
   if (lower.includes('jest')) return 'jest';
+  if (lower.includes('mocha')) return 'mocha';
   if (lower.includes('pytest')) return 'pytest';
   return null;
+}
+
+export interface DetectedRun {
+  runner: RunnerId;
+  command: string;
+  /** Package directory (repo-relative) the runner must execute in; omitted for the repo root. */
+  cwd?: string;
+  testFiles: string[];
+}
+
+interface PackageJson {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}
+
+async function readPackageJson(dir: string): Promise<PackageJson | null> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'));
+    return parsed !== null && typeof parsed === 'object' ? (parsed as PackageJson) : null;
+  } catch {
+    return null;
+  }
+}
+
+function runnerFromPackage(pkg: PackageJson): RunnerId | null {
+  const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+  if ('vitest' in deps) return 'vitest';
+  if ('jest' in deps) return 'jest';
+  if ('mocha' in deps) return 'mocha';
+  return null;
+}
+
+function parentDir(dir: string): string | null {
+  if (dir === '') return null;
+  const parent = dirname(dir);
+  return parent === '.' || parent === '' || parent === '/' ? '' : parent.replace(/\\/g, '/');
+}
+
+function packagePrefix(repoDir: string, runDir: string): string {
+  for (let dir: string | null = runDir; dir !== null; dir = parentDir(dir)) {
+    const base = join(repoDir, dir);
+    if (existsSync(join(base, 'pnpm-lock.yaml'))) return 'pnpm exec';
+    if (existsSync(join(base, 'yarn.lock'))) return 'yarn';
+    if (existsSync(join(base, 'bun.lock')) || existsSync(join(base, 'bun.lockb'))) return 'bunx';
+  }
+  return 'npx';
+}
+
+function commandFor(runner: RunnerId, prefix: string): string {
+  if (runner === 'vitest') return `${prefix} vitest run`;
+  if (runner === 'mocha') return `${prefix} mocha`;
+  return `${prefix} jest`;
+}
+
+// Nearest directory (repo-relative) that owns the test file's package.json.
+async function packageDirFor(repoDir: string, testFile: string): Promise<string | null> {
+  const normalized = testFile.replace(/\\/g, '/');
+  let dir = dirname(normalized);
+  if (dir === '.' || dir === '/') dir = '';
+  while (dir !== '' && dir !== '.') {
+    if (await readPackageJson(join(repoDir, dir))) return dir;
+    const parent = parentDir(dir);
+    if (parent === null) break;
+    dir = parent;
+  }
+  return (await readPackageJson(repoDir)) ? '' : null;
+}
+
+// Directory whose package.json declares the runner, walking up from the test's package.
+async function runnerDirFor(repoDir: string, startDir: string): Promise<{ runner: RunnerId; dir: string } | null> {
+  for (let dir: string | null = startDir; dir !== null; dir = parentDir(dir)) {
+    const pkg = await readPackageJson(join(repoDir, dir));
+    if (!pkg) continue;
+    const runner = runnerFromPackage(pkg);
+    if (runner) return { runner, dir };
+  }
+  return null;
+}
+
+export async function detectRunnerPlan(repoDir: string, testFiles: string[]): Promise<DetectedRun[] | null> {
+  if (testFiles.length === 0) return [];
+  const py = testFiles.filter((p) => p.toLowerCase().endsWith('.py'));
+  if (py.length === testFiles.length) {
+    return [{ runner: 'pytest', command: 'python3 -m pytest', testFiles }];
+  }
+  if (py.length > 0) return null;
+
+  const groups = new Map<string, { runner: RunnerId; runDir: string; testFiles: string[] }>();
+  for (const file of testFiles) {
+    const pkgDir = await packageDirFor(repoDir, file);
+    if (pkgDir === null) return null;
+    const found = await runnerDirFor(repoDir, pkgDir);
+    if (!found) return null;
+    const key = `${found.runner}\0${found.dir}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { runner: found.runner, runDir: found.dir, testFiles: [] };
+      groups.set(key, group);
+    }
+    group.testFiles.push(file);
+  }
+  const runs: DetectedRun[] = [];
+  for (const g of groups.values()) {
+    const command = commandFor(g.runner, packagePrefix(repoDir, g.runDir));
+    const run: DetectedRun = { runner: g.runner, command, testFiles: g.testFiles };
+    if (g.runDir !== '') run.cwd = g.runDir;
+    runs.push(run);
+  }
+  return runs;
 }
 
 export async function detectRunner(
   repoDir: string,
   testFiles: string[],
-): Promise<{ runner: RunnerId; command: string } | null> {
-  if (testFiles.length === 0) return null;
-  const py = testFiles.filter((p) => p.toLowerCase().endsWith('.py'));
-  if (py.length === testFiles.length) {
-    return { runner: 'pytest', command: 'python3 -m pytest' };
-  }
-  if (py.length > 0) return null;
-  let pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-  try {
-    pkg = JSON.parse(await readFile(join(repoDir, 'package.json'), 'utf8'));
-  } catch {
-    return null;
-  }
-  const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
-  const runner: RunnerId | null = 'vitest' in deps ? 'vitest' : 'jest' in deps ? 'jest' : null;
-  if (!runner) return null;
-  const has = (name: string) => existsSync(join(repoDir, name));
-  const prefix = has('pnpm-lock.yaml')
-    ? 'pnpm exec'
-    : has('yarn.lock')
-      ? 'yarn'
-      : has('bun.lock') || has('bun.lockb')
-        ? 'bunx'
-        : 'npx';
-  return { runner, command: `${prefix} ${runner === 'vitest' ? 'vitest run' : 'jest'}` };
+): Promise<{ runner: RunnerId; command: string; cwd?: string } | null> {
+  const plan = await detectRunnerPlan(repoDir, testFiles);
+  if (!plan || plan.length !== 1) return null;
+  const { runner, command, cwd } = plan[0];
+  return cwd === undefined ? { runner, command } : { runner, command, cwd };
 }
