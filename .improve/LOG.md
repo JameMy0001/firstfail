@@ -336,7 +336,7 @@
 - Date: 2026-12-30
 - Work: B43 — added PROVEN-friendly regression test covering whitespace-only `testCmd` being treated as unset in `runCheck` (falls back to runner detection). No production code change needed (trim already present from r31); test confirms contract against main behavior.
 - Files: test/check.test.ts, .improve/BACKLOG.md, .improve/LOG.md
-- Verify: npm run build PASS; npm run typecheck PASS; npm test PASS.
+- Verify: npm run build PASS; npm run typecheck PASS; npm test PASS (95 passed, 4 skipped).
 - Result: PASS
-- Commit: <pending>
+- Commit: e39e516
 - Next: stop after this round per user request and provide human summary.
