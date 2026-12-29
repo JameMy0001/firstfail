@@ -20,6 +20,11 @@ import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
 
+// Injected at build time (scripts/build.mjs) from package.json. The typeof guard
+// keeps unbundled/test runs from crashing with a ReferenceError.
+declare const __FIRSTFAIL_VERSION__: string | undefined;
+const VERSION: string = typeof __FIRSTFAIL_VERSION__ === 'string' ? __FIRSTFAIL_VERSION__ : '0.0.0-dev';
+
 export interface CheckOptions {
   cwd: string;
   base?: string;
@@ -31,7 +36,7 @@ export interface CheckOptions {
 }
 
 function errorResult(reason: string, baseSha: string, headSha: string): VerdictResult {
-  return { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
+  return { schemaVersion: 1, version: VERSION, verdict: 'ERROR', exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
 
 function resolveOutcome(report: RunnerReport, file: string, name: string, side: 'base' | 'head'): OutcomeKind | 'MISSING' {
@@ -89,7 +94,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
 
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: 'no test files changed', baseSha, headSha, changedCaseCount: 0, cases: [] };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: 'no test files changed', baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
 
     const testPaths = testFiles.map((f) => f.path);
@@ -149,7 +154,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
       if (headFileError) {
         return {
-          schemaVersion: 1, verdict: 'BROKEN', exitCode: 1, reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
+          schemaVersion: 1, version: VERSION, verdict: 'BROKEN', exitCode: 1, reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
           baseSha, headSha, changedCaseCount: 0, cases: [],
         };
       }
@@ -173,7 +178,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         return { ...seed, base, head, status };
       });
       const agg: { verdict: Verdict; exitCode: 0 | 1 | 2 } = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
     } finally {
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);

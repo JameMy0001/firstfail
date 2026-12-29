@@ -129,6 +129,13 @@ describe('runCheck integration (vitest)', () => {
     expect(bad.reason).toContain('if-no-tests');
   }, 90000);
 
+  it('includes version in runCheck API results', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
+    const r = await runCheck({ ...opts(dir), ifNoTests: 'pass' });
+    expect(typeof r.version).toBe('string');
+    expect((r.version ?? '').length).toBeGreaterThan(0);
+  }, 90000);
+
   it('UNVERIFIED when every changed test is skipped on head', async () => {
     const skipped = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit.skip('discounts', () => { expect(total(2)).toBe(180); });\n";
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': skipped });

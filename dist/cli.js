@@ -4887,8 +4887,9 @@ function runTests(opts) {
 }
 
 // src/check.ts
+var VERSION = true ? "0.1.3" : "0.0.0-dev";
 function errorResult(reason, baseSha, headSha) {
-  return { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
+  return { schemaVersion: 1, version: VERSION, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
 function resolveOutcome(report, file, name, side) {
   const fileError = report.fileErrors.find((e) => e.file === file);
@@ -4937,7 +4938,7 @@ async function runCheck(opts) {
     const support = relevant.filter((f) => isTestSupportFile(f.path));
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
     const testPaths = testFiles.map((f) => f.path);
     const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
@@ -5001,6 +5002,7 @@ async function runCheck(opts) {
       if (headFileError) {
         return {
           schemaVersion: 1,
+          version: VERSION,
           verdict: "BROKEN",
           exitCode: 1,
           reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
@@ -5030,7 +5032,7 @@ async function runCheck(opts) {
         return { ...seed, base, head, status };
       });
       const agg = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
     } finally {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -5076,7 +5078,7 @@ function formatGithub(result) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.3" : "0.0.0-dev";
+var VERSION2 = true ? "0.1.3" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
@@ -5115,7 +5117,7 @@ function wantsJson(argv) {
 }
 function argError(message, format) {
   if (format === "json") {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION2 };
     console.log(JSON.stringify(result));
   } else {
     console.error(message);
@@ -5155,7 +5157,7 @@ async function main() {
     return;
   }
   if (values.version) {
-    console.log(VERSION);
+    console.log(VERSION2);
     return;
   }
   const formatRaw = (values.format ?? (values.json ? "json" : "text")).trim().toLowerCase();
@@ -5192,7 +5194,7 @@ async function main() {
     ifNoTests,
     timeoutMs
   });
-  result.version = VERSION;
+  result.version = VERSION2;
   const text = formatText(result);
   if (format === "json") {
     console.error(text);
@@ -5207,7 +5209,7 @@ async function main() {
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   if (wantsJson(process.argv)) {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION2 };
     console.log(JSON.stringify(result));
   } else {
     console.error(message);

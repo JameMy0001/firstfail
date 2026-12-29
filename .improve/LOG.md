@@ -303,3 +303,11 @@
 - Result: PASS
 - Commit: 6f70b39
 - Next: round 34 (audit next small verifiable bug/DX gap; keep TDD where code changes).
+
+## Round 34 — 2026-12-30
+- Problem: `runCheck` API results omitted `version` (CLI injected it later), so programmatic callers got schema-incomplete JSON (schema requires `version`).
+- Change (TDD): Added `test/check.test.ts` case `includes version in runCheck API results` (NO_TESTS path) expecting non-empty string version. RED before fix (version undefined). Fixed `src/check.ts` to declare injected `__FIRSTFAIL_VERSION__` (fallback `0.0.0-dev`) and include `version: VERSION` in all result objects (error/no-tests/BROKEN/normal). Rebuilt dist. Updated CHANGELOG.
+- Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (93 passed, 4 skipped).
+- Result: PASS (code commit below; record hash commit follows).
+- Commit: <pending>
+- Next: round 35 (reflection round) pick small verifiable improvement (action/docs/test robustness) and continue.
