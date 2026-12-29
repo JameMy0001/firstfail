@@ -26,3 +26,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B16 | Action summary changed-count uses wrong var | bug/DX | 2 | 1 | 1 | 2 | DONE round 9 (68156e7) |
 | B17 | Action summary/comment fail if report.txt missing | bug/DX | 2 | 1 | 1 | 2 | DONE round 10 (bcf707f) |
 | B18 | Trim --base/--head/--test-cmd/--cwd values | DX/bug | 2 | 1 | 1 | 2 | DONE round 11 (0f9adb7) |
+| B19 | Show schema version in action step summary | DX | 2 | 1 | 1 | 2 | DONE round 12 (908e0ed) |

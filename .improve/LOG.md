@@ -110,3 +110,13 @@
 - Notes: No verdict logic changed; only input normalization.
 - Reflection (rounds 6-10): Improvements were small CLI/action DX+robustness fixes, all TDD, no verdict-semantics drift. Action tests are string-based but stable. Good to keep mixing code+tests+docs. Next: consider safe core-edge DX (report/check messages) or B5 smoke test designed as PROVEN.
 - Next: B5/B2 small safe improvement.
+
+## Round 12
+- Work: Show schema version in action step summary.
+- Why: Action already exposes `schema-version` output but summary omitted it; small DX/observability gap.
+- TDD: Added `test/action.test.ts` case asserting `Schema version: ${schemaVersion:-unknown}`; failed on old action.yml, passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (76 passed, 4 skipped).
+- Result: PASS
+- Commit: 908e0ed
+- Notes: Action-only summary change; no verdict logic changed.
+- Next: small safe DX/docs improvement (B2 or README/action docs consistency) or code-edge case.
