@@ -301,5 +301,5 @@
 - Fix: `src/check.ts` trims+lowercases `opts.ifNoTests` (default fail), rejects non-pass/fail with clear ERROR, then uses normalized value.
 - Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (92 passed, 4 skipped; 9 files).
 - Result: PASS
-- Commit: <pending>
+- Commit: 6f70b39
 - Next: round 34 (audit next small verifiable bug/DX gap; keep TDD where code changes).
