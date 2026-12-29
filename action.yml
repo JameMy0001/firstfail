@@ -38,6 +38,9 @@ outputs:
   version:
     description: The firstfail CLI version.
     value: ${{ steps.run.outputs.version }}
+  reason:
+    description: The firstfail reason summary.
+    value: ${{ steps.run.outputs.reason }}
 runs:
   using: composite
   steps:
@@ -65,9 +68,15 @@ runs:
         code=$?
         verdict=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).verdict)}catch{console.log('ERROR')}" "$OUT/result.json")
         version=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).version||'')}catch{console.log('')}" "$OUT/result.json")
+        reason=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).reason||'')}catch{console.log('')}" "$OUT/result.json")
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
+        {
+          echo "reason<<__FIRSTFAIL_EOF__"
+          echo "$reason"
+          echo "__FIRSTFAIL_EOF__"
+        } >> "$GITHUB_OUTPUT"
         node -e "
           const fs=require('fs');
           const esc=s=>String(s).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
