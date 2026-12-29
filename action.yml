@@ -128,6 +128,20 @@ runs:
           cat "$OUT/report.txt" 2>/dev/null || true
           echo '````'
         } >> "$GITHUB_STEP_SUMMARY"
+        {
+          echo '<!-- firstfail -->'
+          echo '### firstfail'
+          echo
+          echo "- Version: ${version:-unknown}"
+          echo "- Schema version: ${schemaVersion:-unknown}"
+          echo "- Base: ${baseSha:-unknown}"
+          echo "- Head: ${headSha:-unknown}"
+          echo "- Changed tests: ${changedCount:-0}"
+          echo
+          echo '````'
+          cat "$OUT/report.txt" 2>/dev/null || true
+          echo '````'
+        } > "$OUT/comment.md"
         exit 0
     - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
       continue-on-error: true
@@ -137,7 +151,6 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         OUT="$RUNNER_TEMP/firstfail"
-        { echo '<!-- firstfail -->'; echo '### firstfail'; echo '````'; cat "$OUT/report.txt" 2>/dev/null || true; echo '````'; } > "$OUT/comment.md"
         gh pr comment "$PR_NUMBER" --edit-last --body-file "$OUT/comment.md" \
           || gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
     - if: ${{ steps.run.outputs.exit-code != '0' }}

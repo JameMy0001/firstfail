@@ -23,4 +23,16 @@ describe('action.yml', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
     expect(action).toContain('Schema version: ${schemaVersion:-unknown}');
   });
+
+  it('includes metadata in PR comment body', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    const commentStart = action.indexOf("<!-- firstfail -->");
+    expect(commentStart).toBeGreaterThan(-1);
+    const commentBlock = action.slice(commentStart);
+    expect(commentBlock).toContain('Version: ${version:-unknown}');
+    expect(commentBlock).toContain('Schema version: ${schemaVersion:-unknown}');
+    expect(commentBlock).toContain('Base: ${baseSha:-unknown}');
+    expect(commentBlock).toContain('Head: ${headSha:-unknown}');
+    expect(commentBlock).toContain('Changed tests: ${changedCount:-0}');
+  });
 });

@@ -37,3 +37,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B27 (r20, DX/contract): JSON-mode arg/crash errors emit JSON on stdout only (no plain stderr message).
 - [x] B28 (r21, test/contract): schema contract test asserts changedCaseCount required+integer>=0.
 - [x] B29 (r22, schema/contract): schema v1 disallows unknown top-level/case fields (`additionalProperties: false`) + contract test.
+- [x] B30 (r23, action/DX): PR comment includes same metadata as step summary (version/schema/base/head/changed tests).
