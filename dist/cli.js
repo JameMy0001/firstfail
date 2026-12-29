@@ -4885,7 +4885,7 @@ function runTests(opts) {
 
 // src/check.ts
 function errorResult(reason, baseSha, headSha) {
-  return { verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, cases: [] };
+  return { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, cases: [] };
 }
 function resolveOutcome(report, file, name, side) {
   const fileError = report.fileErrors.find((e) => e.file === file);
@@ -4924,7 +4924,7 @@ async function runCheck(opts) {
     const support = relevant.filter((f) => isTestSupportFile(f.path));
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { ...agg, reason: "no test files changed", baseSha, headSha, cases: [] };
+      return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, cases: [] };
     }
     const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
@@ -4980,6 +4980,7 @@ async function runCheck(opts) {
       const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
       if (headFileError) {
         return {
+          schemaVersion: 1,
           verdict: "BROKEN",
           exitCode: 1,
           reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
@@ -5008,7 +5009,7 @@ async function runCheck(opts) {
         return { ...seed, base, head, status };
       });
       const agg = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
+      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
     } finally {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);

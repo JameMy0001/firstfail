@@ -8,4 +8,4 @@ export type RunnerId = 'vitest' | 'jest' | 'pytest';
 export type TestStatus = 'PROVEN' | 'DEPENDS_ON_CHANGE' | 'VACUOUS' | 'BROKEN' | 'UNVERIFIED' | 'ADDED' | 'ERROR';
 export type Verdict = 'PROVEN' | 'PARTIAL' | 'DEPENDS_ON_CHANGE' | 'VACUOUS' | 'BROKEN' | 'UNVERIFIED' | 'ADDED' | 'NO_TESTS' | 'ERROR';
 export interface CaseVerdict { file: string; name: string; base: OutcomeKind | 'MISSING'; head: OutcomeKind | 'MISSING'; status: TestStatus }
-export interface VerdictResult { verdict: Verdict; exitCode: 0 | 1 | 2; reason: string; baseSha: string; headSha: string; cases: CaseVerdict[]; version?: string }
+export interface VerdictResult { schemaVersion?: 1; verdict: Verdict; exitCode: 0 | 1 | 2; reason: string; baseSha: string; headSha: string; cases: CaseVerdict[]; version?: string }
