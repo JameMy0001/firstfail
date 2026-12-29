@@ -28,19 +28,25 @@ Options:
 type OutputFormat = 'text' | 'json' | 'github';
 
 function wantsJson(argv: string[]): boolean {
-  if (argv.includes('--json')) return true;
+  let jsonFlag = false;
+  let format: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === '--json') {
+      jsonFlag = true;
+      continue;
+    }
     if (a === '--format') {
-      const v = (argv[i + 1] ?? '').trim().toLowerCase();
-      if (v === 'json') return true;
+      format = (argv[i + 1] ?? '').trim().toLowerCase();
+      i++;
+      continue;
     }
     if (a.startsWith('--format=')) {
-      const v = a.slice('--format='.length).trim().toLowerCase();
-      if (v === 'json') return true;
+      format = a.slice('--format='.length).trim().toLowerCase();
     }
   }
-  return false;
+  if (format !== undefined) return format === 'json';
+  return jsonFlag;
 }
 
 function argError(message: string, format: OutputFormat): void {

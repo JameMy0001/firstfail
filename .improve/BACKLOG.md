@@ -41,3 +41,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B31 (r24, action/robustness): guard PR comment posting when comment.md is missing.
 - [x] B32 (r25, docs): document JSON-mode stderr/stdout behavior in README.
 - [x] B33 (r26, DX/bug): clearer error for unsupported --test-cmd and mixed Python/JS changed test files.
+- [x] B34 (r27, cli/contract): wantsJson uses last --format (explicit --format precedence over --json) for parse/crash JSON mode.

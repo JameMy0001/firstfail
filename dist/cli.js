@@ -5083,19 +5083,25 @@ Options:
   -h, --help               Show this help
   -V, --version            Show the version`;
 function wantsJson(argv) {
-  if (argv.includes("--json")) return true;
+  let jsonFlag = false;
+  let format;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--json") {
+      jsonFlag = true;
+      continue;
+    }
     if (a === "--format") {
-      const v = (argv[i + 1] ?? "").trim().toLowerCase();
-      if (v === "json") return true;
+      format = (argv[i + 1] ?? "").trim().toLowerCase();
+      i++;
+      continue;
     }
     if (a.startsWith("--format=")) {
-      const v = a.slice("--format=".length).trim().toLowerCase();
-      if (v === "json") return true;
+      format = a.slice("--format=".length).trim().toLowerCase();
     }
   }
-  return false;
+  if (format !== void 0) return format === "json";
+  return jsonFlag;
 }
 function argError(message, format) {
   if (format === "json") {

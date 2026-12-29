@@ -80,6 +80,13 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
   });
 
+  it('uses last --format value when deciding JSON mode for parse errors', () => {
+    const res = run(projectRoot, ['check', '--format', 'json', '--format', 'text', '--nope']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('Usage:');
+    expect(res.stdout.trim()).toBe('');
+  });
+
   it('uses wantsJson in crash handler so --format json emits JSON on unexpected errors', () => {
     const src = readFileSync(join(projectRoot, 'src', 'cli.ts'), 'utf8');
     const catchBlock = src.slice(src.indexOf('main().catch'));
