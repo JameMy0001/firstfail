@@ -158,6 +158,10 @@ Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `co
 - Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
 - If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.
 
+## Security
+
+`firstfail` executes repository tests on your machine / CI runner. Review untrusted pull requests before running their tests. See [SECURITY.md](SECURITY.md) for reporting.
+
 ## Development
 
 ```bash
