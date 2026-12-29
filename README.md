@@ -154,7 +154,7 @@ jobs:
 
 Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`, `version`, `reason`, `schema-version`, `changed-count`, `base-sha`, `head-sha`. The result is always written to the job summary. Use `--format github` in your own scripts when you want inline workflow annotations.
 
-- Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories into its temporary worktrees.
+- Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories (at the repository root and in workspace packages) into its temporary worktrees.
 - Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.
 - Fork PRs receive a read-only `GITHUB_TOKEN`. The verdict, job summary, and exit code still work, but the PR comment cannot be posted (that step is non-fatal). This is expected; do not work around it with `pull_request_target`.
 - `comment: true` posts a PR comment and updates it on later pushes (same-repo PRs with `pull-requests: write`).
@@ -167,6 +167,53 @@ Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `co
 3. Create temporary git worktrees at base and head. Overlay the changed test and support files from head onto the base worktree.
 4. Run the same changed test files on both worktrees with your runner and parse the structured report from each.
 5. Classify each changed test case and aggregate the verdict. Temporary worktrees are removed even on failure.
+
+## Examples in practice
+
+### A pytest bugfix PR
+
+```text
+$ firstfail check --base origin/main --format github
+firstfail: PROVEN (exit 0) — 1 changed test(s): 1 PROVEN
+base 4c1a9de → head 9b2f7aa
+  PROVEN            tests/test_invoice.py › test_discount_applies_from_two_items (base: RED, head: PASS)
+```
+
+The changed test fails on `origin/main` (old total) and passes on the PR head, so the check exits `0`.
+
+### A monorepo PR touching two packages
+
+With a root `package.json` (`workspaces`), `packages/api` using vitest and `packages/legacy` using mocha, `firstfail check --base origin/main` runs each package with its own runner and reports repository-relative paths:
+
+```text
+$ firstfail check --base origin/main
+firstfail: PROVEN (exit 0) — 2 changed test(s): 2 PROVEN
+base 1a2b3c4 → head 5d6e7f8
+  PROVEN            packages/api/test/cart.test.js › cart discounts two or more (base: RED, head: PASS)
+  PROVEN            packages/legacy/test/billing.spec.js › billing totals include tax (base: RED, head: PASS)
+```
+
+### Gate a script on the JSON verdict
+
+```bash
+set +e
+firstfail check --base origin/main --format json > firstfail.json
+status=$?
+set -e
+jq -r '"\(.verdict) (\(.changedCaseCount) changed cases)"' firstfail.json
+exit "$status"
+```
+
+### Use action outputs in later steps
+
+```yaml
+      - uses: JameMy0001/firstfail@v0.1.3
+        id: firstfail
+        with:
+          if-no-tests: pass
+      - if: steps.firstfail.outputs.verdict == 'PARTIAL'
+        run: echo "::warning::${{ steps.firstfail.outputs.reason }}"
+```
 
 ## Limitations
 
