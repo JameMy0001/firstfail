@@ -340,3 +340,8 @@
 - Result: PASS
 - Commit: e39e516
 - Next: stop after this round per user request and provide human summary.
+
+## Round 37 (post-PR dogfood fix)
+- PR #24 firstfail check failed: PARTIAL (1 VACUOUS) — `test/cli.test.ts › uses last --format value when deciding JSON mode for parse errors` passed on base (main only knew `--json`, so non-JSON output coincidentally matched).
+- Fix: extend the test to also assert `--format text --format json --nope` emits JSON on stdout with quiet stderr, which fails on base source (PROVEN vs main) while still covering last-value-wins in both directions.
+- Result: PASS locally (cli tests 17 passed). No production code change.

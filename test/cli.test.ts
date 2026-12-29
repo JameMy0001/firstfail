@@ -82,10 +82,15 @@ describe('CLI', () => {
   });
 
   it('uses last --format value when deciding JSON mode for parse errors', () => {
-    const res = run(projectRoot, ['check', '--format', 'json', '--format', 'text', '--nope']);
-    expect(res.status).toBe(2);
-    expect(res.stderr).toContain('Usage:');
-    expect(res.stdout.trim()).toBe('');
+    const jsonLast = run(projectRoot, ['check', '--format', 'text', '--format', 'json', '--nope']);
+    expect(jsonLast.status).toBe(2);
+    expect(jsonLast.stderr.trim()).toBe('');
+    expect(JSON.parse(jsonLast.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+
+    const textLast = run(projectRoot, ['check', '--format', 'json', '--format', 'text', '--nope']);
+    expect(textLast.status).toBe(2);
+    expect(textLast.stderr).toContain('Usage:');
+    expect(textLast.stdout.trim()).toBe('');
   });
 
   it('uses wantsJson in crash handler so --format json emits JSON on unexpected errors', () => {
