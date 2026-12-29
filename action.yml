@@ -47,6 +47,12 @@ outputs:
   changed-count:
     description: Number of changed test cases evaluated.
     value: ${{ steps.run.outputs.changed-count }}
+  base-sha:
+    description: Resolved base commit SHA.
+    value: ${{ steps.run.outputs.base-sha }}
+  head-sha:
+    description: Resolved head commit SHA.
+    value: ${{ steps.run.outputs.head-sha }}
 runs:
   using: composite
   steps:
@@ -77,6 +83,8 @@ runs:
         reason=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).reason||'')}catch{console.log('')}" "$OUT/result.json")
         schemaVersion=$(node -e "try{const v=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).schemaVersion; console.log(v==null?'':String(v))}catch{console.log('')}" "$OUT/result.json")
         changedCount=$(node -e "try{const v=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).changedCaseCount; console.log(v==null?'':String(v))}catch{console.log('')}" "$OUT/result.json")
+        baseSha=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).baseSha||'')}catch{console.log('')}" "$OUT/result.json")
+        headSha=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).headSha||'')}catch{console.log('')}" "$OUT/result.json")
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -87,6 +95,8 @@ runs:
         } >> "$GITHUB_OUTPUT"
         echo "schema-version=$schemaVersion" >> "$GITHUB_OUTPUT"
         echo "changed-count=$changedCount" >> "$GITHUB_OUTPUT"
+        echo "base-sha=$baseSha" >> "$GITHUB_OUTPUT"
+        echo "head-sha=$headSha" >> "$GITHUB_OUTPUT"
         node -e "
           const fs=require('fs');
           const esc=s=>String(s).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
