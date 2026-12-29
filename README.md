@@ -53,7 +53,7 @@ npx firstfail check --base origin/main
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
 | `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations; `json` prints machine-readable JSON to stdout |
-| `--json` | off | Alias for `--format json` (JSON includes `schemaVersion` and `version`) |
+| `--json` | off | Alias for `--format json` (JSON includes `schemaVersion`, `version`, and `changedCaseCount`) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |
 | `-V`, `--version` |  | Show version |
@@ -75,6 +75,7 @@ Example (`--format json`):
   "reason": "1 changed test(s): 1 PROVEN",
   "baseSha": "<base>",
   "headSha": "<head>",
+  "changedCaseCount": 1,
   "cases": [
     { "file": "test/cart.test.ts", "name": "cart total", "base": "RED", "head": "PASS", "status": "PROVEN" }
   ]

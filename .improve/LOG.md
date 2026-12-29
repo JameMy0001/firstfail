@@ -141,3 +141,13 @@
 - Commits: 8f5826a fix: include changedCaseCount in JSON output and schema
 - Risk/rollback: low (additive JSON field + schema update); rollback by reverting commit.
 - Next: round 15 reflection + continue scanning for small contract/DX bugs.
+
+## Round 15 — 2026-12-29
+- Work type: docs/contract (README) + reflection
+- Changes: documented `changedCaseCount` in README `--json` flag description and JSON example; updated changelog note.
+- Why: Round 14 added `changedCaseCount` to JSON/schema but README still described JSON as only `schemaVersion`+`version` and example omitted the field (contract drift in docs).
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (78 passed, 4 skipped)
+- Result: PASS
+- Commit: (this round)
+- Reflection (rounds 11-15): fixes were small, verifiable, and mostly real contract/DX bugs (action wrong var/missing file tolerance, whitespace/case normalization, parse-error JSON mode, missing changedCaseCount in schema/output, docs drift). No verdict semantics changed. TDD caught regressions before fixes (all code changes had failing tests first; docs-only round 15 had build+full test verification). Risk pattern: string-based action.yml tests are brittle but effective for shell-template bugs; keep them focused. Next: audit for more contract mismatches (README/action/schema vs actual output), edge cases in changedCaseCount semantics, and small code-quality improvements.
+- Next: Round 16 — audit for another small verifiable issue (e.g. README/action output completeness, JSON example accuracy vs actual field names, or code edge case) and continue.

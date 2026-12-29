@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Include `changedCaseCount` in JSON output and schema (and keep action `changed-count` output populated).
+- Document `changedCaseCount` in README JSON flag description and example.
 - Fix action step summary to show `changed-count` correctly.
 - Make action report/log output tolerant of a missing report file.
 - Trim `--base`, `--head`, `--test-cmd`, and `--cwd` values before use.
