@@ -76,6 +76,7 @@ describe('CLI', () => {
     const res = run(projectRoot, ['check', '--format', 'json', '--nope']);
     expect(res.status).toBe(2);
     expect(res.stderr).not.toContain('Usage:');
+    expect(res.stderr.trim()).toBe('');
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
   });
 

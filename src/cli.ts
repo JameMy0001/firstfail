@@ -44,12 +44,12 @@ function wantsJson(argv: string[]): boolean {
 }
 
 function argError(message: string, format: OutputFormat): void {
-  console.error(message);
-  if (format !== 'json') {
-    console.error(USAGE);
-  } else {
+  if (format === 'json') {
     const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
+    console.error(USAGE);
   }
   process.exitCode = 2;
 }
@@ -152,10 +152,11 @@ async function main(): Promise<void> {
 
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
   if (wantsJson(process.argv)) {
     const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
   }
   process.exitCode = 2;
 });

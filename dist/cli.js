@@ -5091,12 +5091,12 @@ function wantsJson(argv) {
   return false;
 }
 function argError(message, format) {
-  console.error(message);
-  if (format !== "json") {
-    console.error(USAGE);
-  } else {
+  if (format === "json") {
     const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
+    console.error(USAGE);
   }
   process.exitCode = 2;
 }
@@ -5183,10 +5183,11 @@ async function main() {
 }
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
   if (wantsJson(process.argv)) {
     const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
   }
   process.exitCode = 2;
 });

@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 - Emit JSON error output for parse errors when `--format json` is used (not only `--json`).
 - Omit usage text on stderr for JSON-mode CLI errors (JSON is still emitted on stdout).
 - Emit JSON error output on unexpected crashes when `--format json` is used (not only `--json`).
+- Suppress plain stderr message for JSON-mode CLI errors/crashes (JSON is emitted on stdout only).
 - Show schema version in the action step summary.
 - Document `github-actions` format alias in README.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.

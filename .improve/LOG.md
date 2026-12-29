@@ -186,3 +186,14 @@
 - Result: PASS
 - Commit: 2f0f31b
 - Next: Round 20 (reflection round) - pick a small verifiable improvement and record reflection for rounds 16-20.
+
+## Round 20 (reflection)
+- Goal: Reflection round (16-20) + small verifiable DX improvement.
+- Problem: JSON-mode errors/crashes still printed plain message to stderr (`console.error(message)`) even though JSON payload was emitted on stdout; inconsistent with machine-consumer cleanliness after round 16.
+- TDD: Updated `test/cli.test.ts` "omits usage text on stderr for JSON parse errors" to also assert `stderr.trim()===''` (RED: stderr contained "Unknown option..."), then fixed.
+- Changes: `src/cli.ts` `argError()` now emits JSON-only on stdout in JSON mode (no stderr message/usage); `main().catch` emits JSON-only on stdout when `wantsJson(process.argv)` else prints message to stderr. Rebuilt dist. Updated CHANGELOG.
+- Verification: `npm run build` PASS; `npm run typecheck` PASS; `npx vitest run test/cli.test.ts` PASS (14 passed); `npm test` PASS (81 passed, 4 skipped).
+- Result: PASS
+- Commit: <pending>
+- Reflection (rounds 16-20): steady small improvements with no verdict-semantics drift. 16/20 tightened JSON-mode stderr behavior for machine consumers; 17 fixed crash-handler contract inconsistency; 18 removed docs drift; 19 fixed a real runner mis-detection bug (mixed py/js) caught by TDD. All code rounds used TDD (CLI/runners) or source-contract tests where runtime fault injection was impractical. Risks: source-string tests can be brittle if refactored safely; keep assertions on behavior/contract. Dogfood safety: new/changed tests were designed to fail on base behavior. Next: look for small correctness/DX gaps in report formatting, action outputs/docs consistency, or runner/package-manager detection edge cases.
+- Next: Round 21 — audit for a small verifiable bug/DX issue and continue.

@@ -34,3 +34,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B24 | Crash handler should honor --format json (use wantsJson) | bug/contract | 2 | 1 | 1 | 2 | DONE round 17 |
 - [x] B25 (r18, docs): README --format table mentions github-actions alias (matches CLI help/USAGE).
 - [x] B26 (r19, bug/DX): `detectRunner` returns null for mixed Python+JS test file sets (avoid mis-detection).
+- [x] B27 (r20, DX/contract): JSON-mode arg/crash errors emit JSON on stdout only (no plain stderr message).
