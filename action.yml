@@ -9,7 +9,7 @@ inputs:
     required: false
     default: ''
   test-cmd:
-    description: Runner-level test command (vitest, jest, or pytest).
+    description: Runner-level test command (vitest, jest, mocha, or pytest).
     required: false
     default: ''
   allow-import:

@@ -5,7 +5,7 @@ import type { CaseResult, FileError, RunnerReport } from '../types.js';
 import { hookFailureLine } from '../source.js';
 import type { RunnerAdapter } from './types.js';
 
-function relPath(name: string, repoDir: string): string {
+export function relPath(name: string, repoDir: string): string {
   const abs = isAbsolute(name) ? name : resolve(repoDir, name);
   let rel = relative(repoDir, abs);
   if (rel.startsWith('..')) {

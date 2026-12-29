@@ -11,6 +11,10 @@ export interface RunTestsOptions {
   cwd: string;
   reportPath: string;
   timeoutMs?: number;
+  /** Repo root used to resolve report paths; defaults to cwd. */
+  reportRoot?: string;
+  /** Repo-relative test file paths passed to noReport fallbacks; defaults to testFiles. */
+  reportTestFiles?: string[];
 }
 
 function emptyReport(): RunnerReport {
@@ -93,7 +97,11 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       active.delete(child);
       if (settled) return;
       if (!existsSync(opts.reportPath)) {
-        const fallback = opts.adapter.noReport?.({ stderr, exitCode: code, testFiles: opts.testFiles });
+        const fallback = opts.adapter.noReport?.({
+          stderr,
+          exitCode: code,
+          testFiles: opts.reportTestFiles ?? opts.testFiles,
+        });
         if (fallback) {
           done({ report: fallback });
           return;
@@ -104,7 +112,7 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
         });
         return;
       }
-      opts.adapter.parseReport(opts.reportPath, opts.cwd).then(
+      opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
         (report) => done({ report }),
         (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` }),
       );

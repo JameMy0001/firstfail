@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseJsReport, vitestAdapter, jestAdapter } from '../src/runners/js.js';
 import { parsePytestJunit, pytestAdapter } from '../src/runners/pytest.js';
 import { splitCommand, runnerFromCommand, detectRunner } from '../src/runners/detect.js';
@@ -30,6 +30,16 @@ function tempDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'firstfail-runner-'));
   temps.push(dir);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+  return dir;
+}
+function tempTree(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'firstfail-runner-'));
+  temps.push(dir);
+  for (const [name, content] of Object.entries(files)) {
+    const full = join(dir, name);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
   return dir;
 }
 afterAll(() => {
@@ -142,7 +152,70 @@ describe('adapters', () => {
   });
 });
 
+describe('mocha adapter', () => {
+  it('builds reporter args and parses pass/fail/skip and hook failures', async () => {
+    const { mochaAdapter, parseMochaReport } = await import('../src/runners/mocha.js');
+    expect(mochaAdapter.buildArgs(['test/a.test.js'], '/tmp/r.json')).toEqual([
+      'test/a.test.js', '--reporter', 'json', '--reporter-option', 'output=/tmp/r.json',
+    ]);
+    const report = parseMochaReport(JSON.stringify({
+      tests: [
+        { fullTitle: 'cart discounts two or more', file: '/repo/test/cart.test.js', err: { message: 'expected 200 to equal 180' } },
+        { fullTitle: 'cart no discount for one', file: '/repo/test/cart.test.js', err: {} },
+        { fullTitle: 'cart skipped one', file: '/repo/test/cart.test.js', err: {} },
+      ],
+      pending: [{ fullTitle: 'cart skipped one', file: '/repo/test/cart.test.js' }],
+      failures: [
+        { fullTitle: 'cart discounts two or more', file: '/repo/test/cart.test.js', err: { message: 'expected 200 to equal 180' } },
+        { fullTitle: 'hook suite "before each" hook for "does a thing"', file: '/repo/test/hook.test.js', err: { message: '1 !== 2' } },
+        { fullTitle: 'boot "before all" hook', file: '/repo/test/boot.test.js', err: { message: 'setup exploded' } },
+      ],
+    }), '/repo');
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/hook.test.js', 'hook suite does a thing', 'LOAD_ERROR'],
+      ['test/cart.test.js', 'cart discounts two or more', 'RED'],
+      ['test/cart.test.js', 'cart no discount for one', 'PASS'],
+      ['test/cart.test.js', 'cart skipped one', 'SKIP'],
+    ]);
+    expect(report.cases[0].outcome.message).toBe('1 !== 2');
+    expect(report.fileErrors).toEqual([{ file: 'test/boot.test.js', message: 'boot "before all" hook: setup exploded' }]);
+  });
+  it('maps a missing report after a load error to file errors', async () => {
+    const { mochaAdapter } = await import('../src/runners/mocha.js');
+    const fallback = mochaAdapter.noReport?.({
+      stderr: "Exception during run: Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/src/nope.js'",
+      exitCode: 1,
+      testFiles: ['test/a.test.js'],
+    });
+    expect(fallback?.cases).toEqual([]);
+    expect(fallback?.fileErrors).toHaveLength(1);
+    expect(fallback?.fileErrors[0].file).toBe('test/a.test.js');
+    expect(fallback?.fileErrors[0].message).toContain('ERR_MODULE_NOT_FOUND');
+    expect(mochaAdapter.noReport?.({ stderr: 'something else', exitCode: 1, testFiles: ['test/a.test.js'] })).toBeNull();
+  });
+});
+
 describe('detect', () => {
+  it('detects mocha and monorepo workspace runners', async () => {
+    expect(runnerFromCommand('npx mocha')).toBe('mocha');
+    const mocha = tempTree({ 'package.json': JSON.stringify({ devDependencies: { mocha: '^12.0.0' } }) });
+    expect(await detectRunner(mocha, ['test/a.test.js'])).toEqual({ runner: 'mocha', command: 'npx mocha' });
+    const mono = tempTree({
+      'package.json': JSON.stringify({ private: true, workspaces: ['packages/*'] }),
+      'pnpm-lock.yaml': '',
+      'packages/a/package.json': JSON.stringify({ name: 'a', devDependencies: { vitest: '^5.0.0' } }),
+      'packages/a/test/a.test.ts': '',
+    });
+    expect(await detectRunner(mono, ['packages/a/test/a.test.ts'])).toEqual({
+      runner: 'vitest', command: 'pnpm exec vitest run', cwd: 'packages/a',
+    });
+    const hoisted = tempTree({
+      'package.json': JSON.stringify({ workspaces: ['packages/*'], devDependencies: { jest: '^29.0.0' } }),
+      'packages/a/package.json': JSON.stringify({ name: 'a' }),
+      'packages/a/test/a.test.js': '',
+    });
+    expect(await detectRunner(hoisted, ['packages/a/test/a.test.js'])).toEqual({ runner: 'jest', command: 'npx jest' });
+  });
   it('splits quoted commands and identifies runners', () => {
     expect(splitCommand('npx vitest run --foo "bar baz"')).toEqual(['npx', 'vitest', 'run', '--foo', 'bar baz']);
     expect(runnerFromCommand('pnpm exec vitest run')).toBe('vitest');

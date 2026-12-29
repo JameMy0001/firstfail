@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Added mocha runner support: auto-detection from `package.json` and `--test-cmd`, JSON reporter parsing, hook-failure classification as `LOAD_ERROR`, and load-error fallback when mocha aborts without a report.
+- Added monorepo package detection: each changed JS/TS test file runs with the runner and working directory from its nearest workspace `package.json` (walking up to the root), one runner process per package, with package-level `node_modules` linked into worktrees.
+- Recognize `context` / `specify` test declarations (mocha aliases) when matching changed test blocks.
 - Document JSON-mode stderr/stdout behavior in README.
 - Reject mixed Python/JS changed test file sets during runner detection (return no runner instead of mis-detecting).
 

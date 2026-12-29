@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { ChangedFile } from './types.js';
 
 export class ToolError extends Error {}
@@ -117,12 +117,16 @@ export function removeWorktreeSync(cwd: string, dir: string): void {
   }
 }
 
-export async function linkEnvDirs(cwd: string, worktreeDir: string): Promise<void> {
-  for (const name of ['node_modules', '.venv', 'venv']) {
-    const src = join(cwd, name);
-    const dest = join(worktreeDir, name);
-    if (existsSync(src) && !existsSync(dest)) {
-      symlinkSync(src, dest, 'dir');
+export async function linkEnvDirs(cwd: string, worktreeDir: string, subdirs: string[] = []): Promise<void> {
+  const dirs = ['', ...subdirs.filter((d) => d !== '')];
+  for (const dir of dirs) {
+    for (const name of ['node_modules', '.venv', 'venv']) {
+      const src = join(cwd, dir, name);
+      const dest = join(worktreeDir, dir, name);
+      if (existsSync(src) && !existsSync(dest)) {
+        mkdirSync(dirname(dest), { recursive: true });
+        symlinkSync(src, dest, 'dir');
+      }
     }
   }
 }

@@ -107,12 +107,12 @@ describe('CLI', () => {
     commitFiles(dir, {
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
     });
-    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'mocha', '--json']);
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'ava', '--json']);
     expect(res.status).toBe(2);
     expect(JSON.parse(res.stdout)).toMatchObject({
       verdict: 'ERROR',
       exitCode: 2,
-      reason: 'unsupported test command "mocha" (supported: vitest, jest, pytest)',
+      reason: 'unsupported test command "ava" (supported: vitest, jest, mocha, pytest)',
     });
   });
 

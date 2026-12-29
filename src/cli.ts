@@ -14,7 +14,7 @@ const USAGE = `Usage: firstfail check [options]
 Options:
   --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
-  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
+  --test-cmd <cmd>         Runner-level test command (vitest, jest, mocha, pytest),
                            optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)

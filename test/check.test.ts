@@ -209,6 +209,70 @@ describe('runCheck integration (jest)', () => {
   }, 90000);
 });
 
+describe('runCheck integration (mocha)', () => {
+  const mochaPkg = { type: 'module', devDependencies: { mocha: '^12.0.0' } };
+  const mochaProven = "import { describe, it } from 'mocha';\nimport assert from 'node:assert/strict';\nimport { total } from '../src/cart.js';\ndescribe('cart', () => {\n  it('discounts two or more', () => {\n    assert.equal(total(2), 180);\n  });\n});\n";
+  const mopts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', timeoutMs: 60000 });
+
+  it('auto-detects mocha and proves a real change', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': mochaProven }, mochaPkg);
+    const res = await runCheck(mopts(dir));
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+    expect(res.cases[0]).toMatchObject({ file: 'test/cart.test.js', name: 'cart discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN' });
+  }, 90000);
+
+  it('classifies a mocha beforeEach hook failure on base as LOAD_ERROR', async () => {
+    const withHook = "import { describe, it, beforeEach } from 'mocha';\nimport assert from 'node:assert/strict';\nimport { total } from '../src/cart.js';\ndescribe('cart', () => {\n  beforeEach(() => {\n    assert.equal(total(2), 180);\n  });\n  it('discounts two or more', () => {\n    assert.equal(total(2), 180);\n  });\n});\n";
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': withHook }, mochaPkg);
+    const strict = await runCheck(mopts(dir));
+    expect(strict.verdict).toBe('DEPENDS_ON_CHANGE');
+    expect(strict.cases[0]).toMatchObject({ name: 'cart discounts two or more', base: 'LOAD_ERROR', head: 'PASS', status: 'DEPENDS_ON_CHANGE' });
+    expect((await runCheck({ ...mopts(dir), allowImport: true })).verdict).toBe('PROVEN');
+  }, 120000);
+});
+
+describe('runCheck integration (monorepo)', () => {
+  it('detects and runs a runner declared in a workspace package', async () => {
+    const dir = fixture(
+      {
+        'packages/a/package.json': JSON.stringify({ name: 'a', type: 'module', devDependencies: { vitest: '^5.0.0' } }),
+        'packages/a/src/cart.js': baseCart,
+      },
+      { 'packages/a/src/cart.js': fixedCart, 'packages/a/test/cart.test.js': provenTest },
+      { name: 'root', private: true, type: 'module', workspaces: ['packages/*'] },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', timeoutMs: 60000 });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases[0]).toMatchObject({ file: 'packages/a/test/cart.test.js', name: 'cart discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN' });
+  }, 120000);
+
+  it('runs each workspace package with its own runner in one check', async () => {
+    const mochaTest = "import { describe, it } from 'mocha';\nimport assert from 'node:assert/strict';\nimport { total } from '../src/cart.js';\ndescribe('mocha cart', () => {\n  it('discounts two or more', () => {\n    assert.equal(total(2), 180);\n  });\n});\n";
+    const dir = fixture(
+      {
+        'packages/a/package.json': JSON.stringify({ name: 'a', type: 'module', devDependencies: { vitest: '^5.0.0' } }),
+        'packages/b/package.json': JSON.stringify({ name: 'b', type: 'module', devDependencies: { mocha: '^12.0.0' } }),
+        'packages/a/src/cart.js': baseCart,
+        'packages/b/src/cart.js': baseCart,
+      },
+      {
+        'packages/a/src/cart.js': fixedCart,
+        'packages/b/src/cart.js': fixedCart,
+        'packages/a/test/cart.test.js': provenTest,
+        'packages/b/test/cart.test.js': mochaTest,
+      },
+      { name: 'root', private: true, type: 'module', workspaces: ['packages/*'] },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', timeoutMs: 60000 });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases.map((c) => [c.file, c.name, c.status])).toEqual([
+      ['packages/a/test/cart.test.js', 'cart discounts two or more', 'PROVEN'],
+      ['packages/b/test/cart.test.js', 'mocha cart discounts two or more', 'PROVEN'],
+    ]);
+  }, 120000);
+});
+
 describe.skipIf(!hasPytest)('runCheck integration (pytest)', () => {
   const pyopts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd: 'python3 -m pytest', timeoutMs: 60000 });
   const basePy = 'def total(q):\n    return q * 100\n';

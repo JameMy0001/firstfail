@@ -4,14 +4,14 @@
 import { parseArgs } from "node:util";
 
 // src/check.ts
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync as mkdirSync2, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join as join4 } from "node:path";
+import { dirname as dirname3, join as join4, relative as relative3 } from "node:path";
 
 // src/git.ts
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 var ToolError = class extends Error {
 };
 function git(cwd, args) {
@@ -112,12 +112,16 @@ function removeWorktreeSync(cwd, dir) {
   } catch {
   }
 }
-async function linkEnvDirs(cwd, worktreeDir) {
-  for (const name of ["node_modules", ".venv", "venv"]) {
-    const src = join(cwd, name);
-    const dest = join(worktreeDir, name);
-    if (existsSync(src) && !existsSync(dest)) {
-      symlinkSync(src, dest, "dir");
+async function linkEnvDirs(cwd, worktreeDir, subdirs = []) {
+  const dirs = ["", ...subdirs.filter((d) => d !== "")];
+  for (const dir of dirs) {
+    for (const name of ["node_modules", ".venv", "venv"]) {
+      const src = join(cwd, dir, name);
+      const dest = join(worktreeDir, dir, name);
+      if (existsSync(src) && !existsSync(dest)) {
+        mkdirSync(dirname(dest), { recursive: true });
+        symlinkSync(src, dest, "dir");
+      }
     }
   }
 }
@@ -192,8 +196,8 @@ function hookFailureLine(content, failureMessage, file) {
 }
 
 // src/changed.ts
-var JS_DECL = /^(\s*)(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
-var JS_DESC = /^(\s*)(?:describe|suite)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+var JS_DECL = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+var JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 var DYNAMIC = /\b(?:it|test)\.(?:each|for)\b/;
@@ -420,8 +424,67 @@ var jestAdapter = {
   parseReport: parseFile
 };
 
-// src/runners/pytest.ts
+// src/runners/mocha.ts
 import { readFile as readFile2 } from "node:fs/promises";
+var HOOK2 = /^(?:(.*?)\s+)?"(?:before|after) (?:all|each)" hook(?: for "(.*)")?$/;
+function errText(err) {
+  return (err?.message ?? err?.stack ?? "").trim();
+}
+function parseMochaReport(jsonText, repoDir) {
+  const data = JSON.parse(jsonText);
+  const cases = [];
+  const fileErrors = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pending = new Set(
+    (data.pending ?? []).map((p) => `${relPath(p.file ?? "", repoDir)}\0${p.fullTitle ?? p.title ?? ""}`)
+  );
+  for (const f of data.failures ?? []) {
+    const full = f.fullTitle ?? f.title ?? "";
+    const hm = HOOK2.exec(full);
+    if (!hm) continue;
+    const file = relPath(f.file ?? "", repoDir);
+    const suite = (hm[1] ?? "").trim();
+    const subject = hm[2];
+    const message = errText(f.err) || "test hook failed";
+    if (subject !== void 0 && subject !== "") {
+      const name = suite ? `${suite} ${subject}` : subject;
+      const key = `${file}\0${name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cases.push({ file, name, outcome: { kind: "LOAD_ERROR", message } });
+    } else if (!fileErrors.some((e) => e.file === file)) {
+      fileErrors.push({ file, message: `${full}: ${message}` });
+    }
+  }
+  for (const t of data.tests ?? []) {
+    const file = relPath(t.file ?? "", repoDir);
+    const name = t.fullTitle ?? t.title ?? "";
+    const key = `${file}\0${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (errText(t.err) !== "") {
+      cases.push({ file, name, outcome: { kind: "RED", message: errText(t.err) } });
+    } else if (pending.has(key)) {
+      cases.push({ file, name, outcome: { kind: "SKIP" } });
+    } else {
+      cases.push({ file, name, outcome: { kind: "PASS" } });
+    }
+  }
+  return { cases, fileErrors };
+}
+var mochaAdapter = {
+  id: "mocha",
+  buildArgs: (testFiles, reportPath) => [...testFiles, "--reporter", "json", "--reporter-option", `output=${reportPath}`],
+  parseReport: async (reportPath, repoDir) => parseMochaReport(await readFile2(reportPath, "utf8"), repoDir),
+  noReport: ({ stderr, testFiles }) => {
+    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(stderr)) return null;
+    const message = stderr.trim().slice(-1e3) || "mocha failed to load test files";
+    return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
+  }
+};
+
+// src/runners/pytest.ts
+import { readFile as readFile3 } from "node:fs/promises";
 import { isAbsolute as isAbsolute2, relative as relative2, resolve as resolve2 } from "node:path";
 
 // node_modules/fast-xml-parser/src/util.js
@@ -4688,7 +4751,7 @@ function parsePytestJunit(xml, repoDir) {
 var pytestAdapter = {
   id: "pytest",
   buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, "-q"],
-  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile2(reportPath, "utf8"), repoDir),
+  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile3(reportPath, "utf8"), repoDir),
   noReport: ({ stderr, testFiles }) => {
     if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(stderr)) return null;
     const message = stderr.trim().slice(-1e3) || "pytest collection failed";
@@ -4700,13 +4763,14 @@ var pytestAdapter = {
 var adapters = {
   vitest: vitestAdapter,
   jest: jestAdapter,
+  mocha: mochaAdapter,
   pytest: pytestAdapter
 };
 
 // src/runners/detect.ts
 import { existsSync as existsSync3 } from "node:fs";
-import { readFile as readFile3 } from "node:fs/promises";
-import { join as join3 } from "node:path";
+import { readFile as readFile4 } from "node:fs/promises";
+import { dirname as dirname2, join as join3 } from "node:path";
 function splitCommand(cmd) {
   const args = [];
   let cur = "";
@@ -4737,28 +4801,94 @@ function runnerFromCommand(cmd) {
   const lower = cmd.toLowerCase();
   if (lower.includes("vitest")) return "vitest";
   if (lower.includes("jest")) return "jest";
+  if (lower.includes("mocha")) return "mocha";
   if (lower.includes("pytest")) return "pytest";
   return null;
 }
-async function detectRunner(repoDir, testFiles) {
-  if (testFiles.length === 0) return null;
-  const py = testFiles.filter((p) => p.toLowerCase().endsWith(".py"));
-  if (py.length === testFiles.length) {
-    return { runner: "pytest", command: "python3 -m pytest" };
-  }
-  if (py.length > 0) return null;
-  let pkg;
+async function readPackageJson(dir) {
   try {
-    pkg = JSON.parse(await readFile3(join3(repoDir, "package.json"), "utf8"));
+    const parsed = JSON.parse(await readFile4(join3(dir, "package.json"), "utf8"));
+    return parsed !== null && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
   }
+}
+function runnerFromPackage(pkg) {
   const deps = { ...pkg.dependencies ?? {}, ...pkg.devDependencies ?? {} };
-  const runner = "vitest" in deps ? "vitest" : "jest" in deps ? "jest" : null;
-  if (!runner) return null;
-  const has = (name) => existsSync3(join3(repoDir, name));
-  const prefix = has("pnpm-lock.yaml") ? "pnpm exec" : has("yarn.lock") ? "yarn" : has("bun.lock") || has("bun.lockb") ? "bunx" : "npx";
-  return { runner, command: `${prefix} ${runner === "vitest" ? "vitest run" : "jest"}` };
+  if ("vitest" in deps) return "vitest";
+  if ("jest" in deps) return "jest";
+  if ("mocha" in deps) return "mocha";
+  return null;
+}
+function parentDir(dir) {
+  if (dir === "") return null;
+  const parent = dirname2(dir);
+  return parent === "." || parent === "" || parent === "/" ? "" : parent.replace(/\\/g, "/");
+}
+function packagePrefix(repoDir, runDir) {
+  for (let dir = runDir; dir !== null; dir = parentDir(dir)) {
+    const base = join3(repoDir, dir);
+    if (existsSync3(join3(base, "pnpm-lock.yaml"))) return "pnpm exec";
+    if (existsSync3(join3(base, "yarn.lock"))) return "yarn";
+    if (existsSync3(join3(base, "bun.lock")) || existsSync3(join3(base, "bun.lockb"))) return "bunx";
+  }
+  return "npx";
+}
+function commandFor(runner, prefix) {
+  if (runner === "vitest") return `${prefix} vitest run`;
+  if (runner === "mocha") return `${prefix} mocha`;
+  return `${prefix} jest`;
+}
+async function packageDirFor(repoDir, testFile) {
+  const normalized = testFile.replace(/\\/g, "/");
+  let dir = dirname2(normalized);
+  if (dir === "." || dir === "/") dir = "";
+  while (dir !== "" && dir !== ".") {
+    if (await readPackageJson(join3(repoDir, dir))) return dir;
+    const parent = parentDir(dir);
+    if (parent === null) break;
+    dir = parent;
+  }
+  return await readPackageJson(repoDir) ? "" : null;
+}
+async function runnerDirFor(repoDir, startDir) {
+  for (let dir = startDir; dir !== null; dir = parentDir(dir)) {
+    const pkg = await readPackageJson(join3(repoDir, dir));
+    if (!pkg) continue;
+    const runner = runnerFromPackage(pkg);
+    if (runner) return { runner, dir };
+  }
+  return null;
+}
+async function detectRunnerPlan(repoDir, testFiles) {
+  if (testFiles.length === 0) return [];
+  const py = testFiles.filter((p) => p.toLowerCase().endsWith(".py"));
+  if (py.length === testFiles.length) {
+    return [{ runner: "pytest", command: "python3 -m pytest", testFiles }];
+  }
+  if (py.length > 0) return null;
+  const groups = /* @__PURE__ */ new Map();
+  for (const file of testFiles) {
+    const pkgDir = await packageDirFor(repoDir, file);
+    if (pkgDir === null) return null;
+    const found = await runnerDirFor(repoDir, pkgDir);
+    if (!found) return null;
+    const key = `${found.runner}\0${found.dir}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { runner: found.runner, runDir: found.dir, testFiles: [] };
+      groups.set(key, group);
+    }
+    group.testFiles.push(file);
+  }
+  const runs = [];
+  for (const g of groups.values()) {
+    const command = commandFor(g.runner, packagePrefix(repoDir, g.runDir));
+    const run = { runner: g.runner, command, testFiles: g.testFiles };
+    if (g.runDir !== "") run.cwd = g.runDir;
+    runs.push(run);
+  }
+  return runs;
 }
 
 // src/verdict.ts
@@ -4867,7 +4997,11 @@ function runTests(opts) {
       active.delete(child);
       if (settled) return;
       if (!existsSync4(opts.reportPath)) {
-        const fallback = opts.adapter.noReport?.({ stderr, exitCode: code, testFiles: opts.testFiles });
+        const fallback = opts.adapter.noReport?.({
+          stderr,
+          exitCode: code,
+          testFiles: opts.reportTestFiles ?? opts.testFiles
+        });
         if (fallback) {
           done({ report: fallback });
           return;
@@ -4878,7 +5012,7 @@ function runTests(opts) {
         });
         return;
       }
-      opts.adapter.parseReport(opts.reportPath, opts.cwd).then(
+      opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
         (report) => done({ report }),
         (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` })
       );
@@ -4941,19 +5075,24 @@ async function runCheck(opts) {
       return { schemaVersion: 1, version: VERSION, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
     const testPaths = testFiles.map((f) => f.path);
-    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
-    const runnerId = command ? runnerFromCommand(command) : null;
-    if (!command) {
-      const py = testPaths.filter((p) => p.toLowerCase().endsWith(".py"));
-      if (py.length > 0 && py.length < testPaths.length) {
-        return fail("mixed Python and JS changed test files are not supported; run them separately");
+    let runs;
+    if (testCmdArg) {
+      const runner = runnerFromCommand(testCmdArg);
+      if (!runner) {
+        return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest)`);
       }
-      return fail("cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd");
+      runs = [{ runner, command: testCmdArg, cwd: "", testFiles: testPaths }];
+    } else {
+      const plan = await detectRunnerPlan(cwd, testPaths);
+      if (!plan || plan.length === 0) {
+        const py = testPaths.filter((p) => p.toLowerCase().endsWith(".py"));
+        if (py.length > 0 && py.length < testPaths.length) {
+          return fail("mixed Python and JS changed test files are not supported; run them separately");
+        }
+        return fail("cannot determine a supported test command (vitest, jest, mocha, pytest); pass --test-cmd");
+      }
+      runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? "", testFiles: p.testFiles }));
     }
-    if (!runnerId) {
-      return fail(`unsupported test command "${command}" (supported: vitest, jest, pytest)`);
-    }
-    const adapter = adapters[runnerId];
     const tempRoot = mkdtempSync(join4(tmpdir(), "firstfail-"));
     const baseDir = join4(tempRoot, "base");
     const headDir = join4(tempRoot, "head");
@@ -4972,32 +5111,42 @@ async function runCheck(opts) {
     try {
       await addWorktree(cwd, baseSha, baseDir);
       await addWorktree(cwd, headSha, headDir);
-      await linkEnvDirs(cwd, baseDir);
-      await linkEnvDirs(cwd, headDir);
+      const packageDirs = [...new Set(runs.map((r) => r.cwd).filter((d) => d !== ""))];
+      await linkEnvDirs(cwd, baseDir, packageDirs);
+      await linkEnvDirs(cwd, headDir, packageDirs);
       for (const f of support) {
         const content = await readAt(cwd, headSha, f.path);
         const dest = join4(baseDir, f.path);
-        mkdirSync(dirname(dest), { recursive: true });
+        mkdirSync2(dirname3(dest), { recursive: true });
         writeFileSync(dest, content);
       }
-      const baseRun = await runTests({
-        command,
-        adapter,
-        testFiles: testPaths,
-        cwd: baseDir,
-        reportPath: join4(tempRoot, "base-report.json"),
-        timeoutMs: opts.timeoutMs
-      });
-      const headRun = await runTests({
-        command,
-        adapter,
-        testFiles: testPaths,
-        cwd: headDir,
-        reportPath: join4(tempRoot, "head-report.json"),
-        timeoutMs: opts.timeoutMs
-      });
+      const runSide = async (side, sideDir) => {
+        const merged = { cases: [], fileErrors: [] };
+        for (let i = 0; i < runs.length; i++) {
+          const run = runs[i];
+          const runCwd = run.cwd ? join4(sideDir, run.cwd) : sideDir;
+          const runTestFiles = run.cwd ? run.testFiles.map((f) => relative3(runCwd, join4(sideDir, f)).replace(/\\/g, "/")) : run.testFiles;
+          const res = await runTests({
+            command: run.command,
+            adapter: adapters[run.runner],
+            testFiles: runTestFiles,
+            reportTestFiles: run.testFiles,
+            cwd: runCwd,
+            reportRoot: sideDir,
+            reportPath: join4(tempRoot, `${side}-report-${i}.json`),
+            timeoutMs: opts.timeoutMs
+          });
+          if (res.infraError) return { report: merged, infraError: res.infraError };
+          merged.cases.push(...res.report.cases);
+          merged.fileErrors.push(...res.report.fileErrors);
+        }
+        return { report: merged };
+      };
+      const baseRun = await runSide("base", baseDir);
       if (baseRun.infraError) return fail(`base test run failed: ${baseRun.infraError}`);
+      const headRun = await runSide("head", headDir);
       if (headRun.infraError) return fail(`head test run failed: ${headRun.infraError}`);
+      const runnerId = runs[0].runner;
       const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
       if (headFileError) {
         return {
@@ -5084,7 +5233,7 @@ var USAGE = `Usage: firstfail check [options]
 Options:
   --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
-  --test-cmd <cmd>         Runner-level test command (vitest, jest, pytest),
+  --test-cmd <cmd>         Runner-level test command (vitest, jest, mocha, pytest),
                            optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)

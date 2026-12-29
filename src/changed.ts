@@ -4,8 +4,8 @@ import { callEndLine, indentOf, stripLine } from './source.js';
 export interface TestBlock { name: string; startLine: number; endLine: number }
 export interface ChangedCase { file: string; name: string }
 
-const JS_DECL = /^(\s*)(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
-const JS_DESC = /^(\s*)(?:describe|suite)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+const JS_DECL = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
+const JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 const DYNAMIC = /\b(?:it|test)\.(?:each|for)\b/;
