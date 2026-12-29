@@ -41,6 +41,9 @@ outputs:
   reason:
     description: The firstfail reason summary.
     value: ${{ steps.run.outputs.reason }}
+  schema-version:
+    description: The JSON schema version.
+    value: ${{ steps.run.outputs.schema-version }}
 runs:
   using: composite
   steps:
@@ -69,6 +72,7 @@ runs:
         verdict=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).verdict)}catch{console.log('ERROR')}" "$OUT/result.json")
         version=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).version||'')}catch{console.log('')}" "$OUT/result.json")
         reason=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).reason||'')}catch{console.log('')}" "$OUT/result.json")
+        schemaVersion=$(node -e "try{const v=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).schemaVersion; console.log(v==null?'':String(v))}catch{console.log('')}" "$OUT/result.json")
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -77,6 +81,7 @@ runs:
           echo "$reason"
           echo "__FIRSTFAIL_EOF__"
         } >> "$GITHUB_OUTPUT"
+        echo "schema-version=$schemaVersion" >> "$GITHUB_OUTPUT"
         node -e "
           const fs=require('fs');
           const esc=s=>String(s).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
