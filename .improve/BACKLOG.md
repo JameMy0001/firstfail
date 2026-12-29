@@ -22,3 +22,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B12 | `formatGithub`/report: include reason when no cases and status context? | DX | 1 | 1 | 1 | 0 | already mostly there |
 | B13 | `--if-no-tests` case-insensitive | DX | 2 | 1 | 1 | 2 | DONE round 6 |
 | B14 | Trim whitespace for --format/--if-no-tests values | DX | 2 | 1 | 1 | 2 | DONE round 7 (2d115f3) |
+| B15 | Mention github-actions alias in --help | docs/DX | 1 | 1 | 1 | 0 | DONE round 8 (f930320) |

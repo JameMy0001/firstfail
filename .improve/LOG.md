@@ -69,3 +69,13 @@
 - Commit: 2d115f3
 - Notes: PROVEN-friendly (new test + src change); no verdict logic changed.
 - Next: B12 report/github annotation small DX, or B2 schema doc/flag.
+
+## Round 8
+- Work: Document `github-actions` alias in `--help` output.
+- Why: CLI discoverability matches supported behavior.
+- TDD: Extended help test to expect `github-actions`; failed on old help, passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (72 passed, 4 skipped).
+- Result: PASS
+- Commit: f930320
+- Notes: Small DX/docs-in-code; PROVEN-friendly.
+- Next: B6/B12 small report/action docs improvement, or schema packaging/docs note.
