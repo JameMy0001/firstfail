@@ -5029,7 +5029,7 @@ function formatText(result) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.1" : "0.0.0-dev";
+var VERSION = true ? "0.1.2" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
