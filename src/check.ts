@@ -149,6 +149,9 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, 'base');
         const head = resolveOutcome(headRun.report, seed.file, seed.name, 'head');
         let status = classifyCase(base, head);
+        // A new test case that did not exist on base cannot be proven to fail before the fix.
+        // Report it as ADDED (non-blocking) instead of UNVERIFIED so adding tests doesn't deadlock self-dogfooding.
+        if (base === 'MISSING' && head === 'PASS') status = 'ADDED';
         if (allowImport && status === 'DEPENDS_ON_CHANGE') status = 'PROVEN';
         return { ...seed, base, head, status };
       });

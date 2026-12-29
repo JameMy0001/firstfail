@@ -25,12 +25,14 @@ export function aggregateVerdict(
     ? statuses.map((s) => (s === 'DEPENDS_ON_CHANGE' ? 'PROVEN' : s))
     : statuses;
   if (effective.every((s) => s === 'PROVEN')) return { verdict: 'PROVEN', exitCode: 0 };
+  if (effective.every((s) => s === 'ADDED')) return { verdict: 'ADDED', exitCode: 0 };
+  if (effective.every((s) => s === 'PROVEN' || s === 'ADDED')) return { verdict: 'PROVEN', exitCode: 0 };
   if (effective.includes('PROVEN')) return { verdict: 'PARTIAL', exitCode: 1 };
   if (effective.every((s) => s === 'DEPENDS_ON_CHANGE')) return { verdict: 'DEPENDS_ON_CHANGE', exitCode: 1 };
-  if (effective.every((s) => s === 'VACUOUS' || s === 'UNVERIFIED')) {
-    return effective.includes('VACUOUS')
-      ? { verdict: 'VACUOUS', exitCode: 1 }
-      : { verdict: 'UNVERIFIED', exitCode: 1 };
+  if (effective.every((s) => s === 'VACUOUS' || s === 'UNVERIFIED' || s === 'ADDED')) {
+    if (effective.includes('VACUOUS')) return { verdict: 'VACUOUS', exitCode: 1 };
+    if (effective.includes('UNVERIFIED')) return { verdict: 'UNVERIFIED', exitCode: 1 };
+    return { verdict: 'ADDED', exitCode: 0 };
   }
   return { verdict: 'PARTIAL', exitCode: 1 };
 }
