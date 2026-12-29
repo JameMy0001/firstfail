@@ -35,3 +35,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B25 (r18, docs): README --format table mentions github-actions alias (matches CLI help/USAGE).
 - [x] B26 (r19, bug/DX): `detectRunner` returns null for mixed Python+JS test file sets (avoid mis-detection).
 - [x] B27 (r20, DX/contract): JSON-mode arg/crash errors emit JSON on stdout only (no plain stderr message).
+- [x] B28 (r21, test/contract): schema contract test asserts changedCaseCount required+integer>=0.

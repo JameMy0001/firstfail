@@ -197,3 +197,9 @@
 - Commit: 821aca2
 - Reflection (rounds 16-20): steady small improvements with no verdict-semantics drift. 16/20 tightened JSON-mode stderr behavior for machine consumers; 17 fixed crash-handler contract inconsistency; 18 removed docs drift; 19 fixed a real runner mis-detection bug (mixed py/js) caught by TDD. All code rounds used TDD (CLI/runners) or source-contract tests where runtime fault injection was impractical. Risks: source-string tests can be brittle if refactored safely; keep assertions on behavior/contract. Dogfood safety: new/changed tests were designed to fail on base behavior. Next: look for small correctness/DX gaps in report formatting, action outputs/docs consistency, or runner/package-manager detection edge cases.
 - Next: Round 21 — audit for a small verifiable bug/DX issue and continue.
+
+## Round 21 (PASS)
+- งาน: เพิ่ม contract test ให้ schema v1 บังคับ `changedCaseCount` (property+required) ใน `test/report.test.ts` (PROVEN-friendly: บน main ไม่มี schema file/field นี้).
+- ผล: PASS (build/typecheck/test 82 passed, 4 skipped)
+- commit: a7fc5de
+- ถัดไป: รอบ 22 audit ต่อ (report/action/runner edge case หรือ docs drift เล็กๆ)
