@@ -184,5 +184,5 @@
 - Changes: `test/runners.test.ts` added TDD case expecting `detectRunner` to return `null` for mixed `['test/a.test.ts','tests/test_b.py']` (RED on old code: returned vitest). `src/runners/detect.ts` now returns `null` when test set mixes `.py` and non-`.py` files. Rebuilt dist. Updated CHANGELOG.
 - Verification: `npm run build` PASS; `npm run typecheck` PASS; `npx vitest run test/runners.test.ts` PASS (12 passed); `npm test` PASS (81 passed, 4 skipped).
 - Result: PASS
-- Commit: (this round)
+- Commit: 2f0f31b
 - Next: Round 20 (reflection round) - pick a small verifiable improvement and record reflection for rounds 16-20.
