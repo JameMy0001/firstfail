@@ -43,9 +43,11 @@ export async function detectRunner(
   testFiles: string[],
 ): Promise<{ runner: RunnerId; command: string } | null> {
   if (testFiles.length === 0) return null;
-  if (testFiles.every((p) => p.toLowerCase().endsWith('.py'))) {
+  const py = testFiles.filter((p) => p.toLowerCase().endsWith('.py'));
+  if (py.length === testFiles.length) {
     return { runner: 'pytest', command: 'python3 -m pytest' };
   }
+  if (py.length > 0) return null;
   let pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
   try {
     pkg = JSON.parse(await readFile(join(repoDir, 'package.json'), 'utf8'));

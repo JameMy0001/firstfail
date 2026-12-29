@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Reject mixed Python/JS changed test file sets during runner detection (return no runner instead of mis-detecting).
 
 - Include `changedCaseCount` in JSON output and schema (and keep action `changed-count` output populated).
 - Document `changedCaseCount` in README JSON flag description and example.
