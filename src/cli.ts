@@ -31,7 +31,7 @@ function argError(message: string, format: OutputFormat): void {
   console.error(message);
   console.error(USAGE);
   if (format === 'json') {
-    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
+    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
@@ -135,7 +135,7 @@ main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   console.error(message);
   if (process.argv.includes('--json')) {
-    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
+    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
