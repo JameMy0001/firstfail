@@ -112,10 +112,10 @@ async function main(): Promise<void> {
   }
 
   const result = await runCheck({
-    cwd: values.cwd as string,
-    base: values.base,
-    head: values.head,
-    testCmd: values['test-cmd'],
+    cwd: ((values.cwd as string | undefined) ?? process.cwd()).trim() || process.cwd(),
+    base: (values.base as string | undefined)?.trim() || undefined,
+    head: (values.head as string | undefined)?.trim() || undefined,
+    testCmd: (values['test-cmd'] as string | undefined)?.trim() || undefined,
     allowImport: values['allow-import'] as boolean,
     ifNoTests,
     timeoutMs,

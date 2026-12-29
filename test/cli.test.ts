@@ -112,6 +112,14 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
   });
 
+  it('trims --base and --head values', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', ' main~1 ', '--head', ' HEAD ', '--json', '--if-no-tests', 'pass']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+  });
+
   it('runs a check end to end, including KEY=VALUE prefixes in --test-cmd', () => {
     const dir = createRepo({
       'package.json': JSON.stringify({ type: 'module' }),

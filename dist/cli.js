@@ -5142,10 +5142,10 @@ async function main() {
     }
   }
   const result = await runCheck({
-    cwd: values.cwd,
-    base: values.base,
-    head: values.head,
-    testCmd: values["test-cmd"],
+    cwd: (values.cwd ?? process.cwd()).trim() || process.cwd(),
+    base: values.base?.trim() || void 0,
+    head: values.head?.trim() || void 0,
+    testCmd: values["test-cmd"]?.trim() || void 0,
     allowImport: values["allow-import"],
     ifNoTests,
     timeoutMs
