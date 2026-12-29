@@ -23,3 +23,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B13 | `--if-no-tests` case-insensitive | DX | 2 | 1 | 1 | 2 | DONE round 6 |
 | B14 | Trim whitespace for --format/--if-no-tests values | DX | 2 | 1 | 1 | 2 | DONE round 7 (2d115f3) |
 | B15 | Mention github-actions alias in --help | docs/DX | 1 | 1 | 1 | 0 | DONE round 8 (f930320) |
+| B16 | Action summary changed-count uses wrong var | bug/DX | 2 | 1 | 1 | 2 | DONE round 9 (68156e7) |

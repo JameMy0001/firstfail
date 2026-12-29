@@ -79,3 +79,13 @@
 - Commit: f930320
 - Notes: Small DX/docs-in-code; PROVEN-friendly.
 - Next: B6/B12 small report/action docs improvement, or schema packaging/docs note.
+
+## Round 9
+- Work: Fix action step summary changed-test count (`${count:-0}` -> `${changedCount:-0}`).
+- Why: Real bug: summary always showed 0 because shell variable name was wrong.
+- TDD: Added `test/action.test.ts` asserting summary uses `changedCount`; failed on old action.yml, passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (73 passed, 4 skipped).
+- Result: PASS
+- Commit: 68156e7
+- Notes: Action-only bug fix; new test is PROVEN-friendly (reads action.yml from worktree; base action.yml lacks changedCount). No verdict logic changed.
+- Next: B12 small report edge case, or docs mention of schema file in package/README consistency.
