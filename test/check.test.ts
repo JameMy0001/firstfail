@@ -28,6 +28,31 @@ function fixture(
 const opts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd, timeoutMs: 60000 });
 
 describe('runCheck integration (vitest)', () => {
+  it('trims base and head option values', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const res = await runCheck({ ...opts(dir), base: ' main~1 ', head: ' HEAD ' });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
+
+  it('trims cwd option value', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const res = await runCheck({ ...opts(dir), cwd: `  ${dir}  ` });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
+
+  it('rejects invalid timeoutMs in API', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    for (const timeoutMs of [Number.NaN, 0, -1, 1.5]) {
+      const res = await runCheck({ ...opts(dir), timeoutMs });
+      expect(res.verdict).toBe('ERROR');
+      expect(res.exitCode).toBe(2);
+      expect(res.reason).toContain('--timeout');
+      expect(res.reason).toContain('positive integer');
+    }
+  }, 90000);
+
   it('PROVEN when a changed test fails on base and passes on head', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck(opts(dir));
@@ -101,6 +126,23 @@ describe('runCheck integration (vitest)', () => {
     expect(await runCheck({ ...opts(dir), ifNoTests: 'pass' })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
   }, 90000);
 
+  it('normalizes ifNoTests case/whitespace in API and rejects invalid values', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
+    expect(await runCheck({ ...opts(dir), ifNoTests: 'PASS' as any })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+    expect(await runCheck({ ...opts(dir), ifNoTests: ' pass ' as any })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+    const bad = await runCheck({ ...opts(dir), ifNoTests: 'maybe' as any });
+    expect(bad.verdict).toBe('ERROR');
+    expect(bad.exitCode).toBe(2);
+    expect(bad.reason).toContain('if-no-tests');
+  }, 90000);
+
+  it('includes version in runCheck API results', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
+    const r = await runCheck({ ...opts(dir), ifNoTests: 'pass' });
+    expect(typeof r.version).toBe('string');
+    expect((r.version ?? '').length).toBeGreaterThan(0);
+  }, 90000);
+
   it('UNVERIFIED when every changed test is skipped on head', async () => {
     const skipped = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit.skip('discounts', () => { expect(total(2)).toBe(180); });\n";
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': skipped });
@@ -123,6 +165,17 @@ describe('runCheck integration (vitest)', () => {
     const res = await runCheck(opts(dir));
     expect(res.verdict).toBe('ERROR');
     expect(res.reason).toContain('dynamic test declaration');
+  }, 90000);
+
+  it('treats whitespace-only testCmd as unset and falls back to runner detection', async () => {
+    const dir = fixture(
+      { 'src/cart.js': baseCart },
+      { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest },
+      { type: 'module', devDependencies: { vitest: '^5.0.0' } },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', testCmd: '   ', timeoutMs: 60000, ifNoTests: 'fail' });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
   }, 90000);
 });
 

@@ -52,8 +52,8 @@ npx firstfail check --base origin/main
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
-| `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations; `json` prints machine-readable JSON to stdout |
-| `--json` | off | Alias for `--format json` (JSON includes `schemaVersion` and `version`) |
+| `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations (alias: `github-actions`); `json` prints machine-readable JSON to stdout |
+| `--json` | off | Alias for `--format json`; if `--format` is set, it takes precedence (JSON includes `schemaVersion`, `version`, and `changedCaseCount`; JSON-mode errors go to stdout with quiet stderr) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |
 | `-V`, `--version` |  | Show version |
@@ -61,6 +61,26 @@ npx firstfail check --base origin/main
 Requirements: git, Node.js ≥ 20, and your test runner already installed in the repo.
 
 Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`, or `DEPENDS_ON_CHANGE` with `--allow-import`); `1` for the other non-passing verdicts; `2` for `ERROR`.
+
+JSON output schema (v1): [`schema/firstfail.schema.json`](schema/firstfail.schema.json).
+
+Example (`--format json`):
+
+```json
+{
+  "schemaVersion": 1,
+  "version": "0.1.3",
+  "verdict": "PROVEN",
+  "exitCode": 0,
+  "reason": "1 changed test(s): 1 PROVEN",
+  "baseSha": "<base>",
+  "headSha": "<head>",
+  "changedCaseCount": 1,
+  "cases": [
+    { "file": "test/cart.test.ts", "name": "cart total", "base": "RED", "head": "PASS", "status": "PROVEN" }
+  ]
+}
+```
 
 ## Supported runners
 

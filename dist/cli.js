@@ -4742,9 +4742,11 @@ function runnerFromCommand(cmd) {
 }
 async function detectRunner(repoDir, testFiles) {
   if (testFiles.length === 0) return null;
-  if (testFiles.every((p) => p.toLowerCase().endsWith(".py"))) {
+  const py = testFiles.filter((p) => p.toLowerCase().endsWith(".py"));
+  if (py.length === testFiles.length) {
     return { runner: "pytest", command: "python3 -m pytest" };
   }
+  if (py.length > 0) return null;
   let pkg;
   try {
     pkg = JSON.parse(await readFile3(join3(repoDir, "package.json"), "utf8"));
@@ -4885,8 +4887,9 @@ function runTests(opts) {
 }
 
 // src/check.ts
+var VERSION = true ? "0.1.3" : "0.0.0-dev";
 function errorResult(reason, baseSha, headSha) {
-  return { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, cases: [] };
+  return { schemaVersion: 1, version: VERSION, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
 function resolveOutcome(report, file, name, side) {
   const fileError = report.fileErrors.find((e) => e.file === file);
@@ -4904,14 +4907,24 @@ function reasonFor(cases) {
   return `${cases.length} changed test(s): ${parts.join(", ")}`;
 }
 async function runCheck(opts) {
-  const cwd = opts.cwd;
+  const cwd = opts.cwd.trim() || opts.cwd;
+  const baseArg = opts.base?.trim() || void 0;
+  const headArg = opts.head?.trim() || void 0;
+  const testCmdArg = opts.testCmd?.trim() || void 0;
   const allowImport = opts.allowImport ?? false;
-  const ifNoTests = opts.ifNoTests ?? "fail";
+  const ifNoTestsRaw = (opts.ifNoTests ?? "fail").trim().toLowerCase();
+  if (ifNoTestsRaw !== "pass" && ifNoTestsRaw !== "fail") {
+    return errorResult('--if-no-tests must be "pass" or "fail"', "", "");
+  }
+  const ifNoTests = ifNoTestsRaw;
+  if (opts.timeoutMs !== void 0 && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
+    return errorResult("--timeout must be a positive integer number of milliseconds", "", "");
+  }
   let baseSha;
   let headSha;
   try {
-    const base = opts.base ?? await defaultBase(cwd);
-    const range = await resolveRange(cwd, base, opts.head ?? "HEAD");
+    const base = baseArg ?? await defaultBase(cwd);
+    const range = await resolveRange(cwd, base, headArg ?? "HEAD");
     baseSha = range.baseSha;
     headSha = range.headSha;
   } catch (e) {
@@ -4925,15 +4938,22 @@ async function runCheck(opts) {
     const support = relevant.filter((f) => isTestSupportFile(f.path));
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, cases: [] };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
-    const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
+    const testPaths = testFiles.map((f) => f.path);
+    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
-    if (!command || !runnerId) {
+    if (!command) {
+      const py = testPaths.filter((p) => p.toLowerCase().endsWith(".py"));
+      if (py.length > 0 && py.length < testPaths.length) {
+        return fail("mixed Python and JS changed test files are not supported; run them separately");
+      }
       return fail("cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd");
     }
+    if (!runnerId) {
+      return fail(`unsupported test command "${command}" (supported: vitest, jest, pytest)`);
+    }
     const adapter = adapters[runnerId];
-    const testPaths = testFiles.map((f) => f.path);
     const tempRoot = mkdtempSync(join4(tmpdir(), "firstfail-"));
     const baseDir = join4(tempRoot, "base");
     const headDir = join4(tempRoot, "head");
@@ -4982,11 +5002,13 @@ async function runCheck(opts) {
       if (headFileError) {
         return {
           schemaVersion: 1,
+          version: VERSION,
           verdict: "BROKEN",
           exitCode: 1,
           reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
           baseSha,
           headSha,
+          changedCaseCount: 0,
           cases: []
         };
       }
@@ -5010,7 +5032,7 @@ async function runCheck(opts) {
         return { ...seed, base, head, status };
       });
       const agg = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
     } finally {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -5056,7 +5078,7 @@ function formatGithub(result) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.3" : "0.0.0-dev";
+var VERSION2 = true ? "0.1.3" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
@@ -5067,22 +5089,44 @@ Options:
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
-  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations
+  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations (alias: github-actions). If set, --format takes precedence over --json
   --json                   Alias for --format json
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
   -V, --version            Show the version`;
+function wantsJson(argv) {
+  let jsonFlag = false;
+  let format;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--json") {
+      jsonFlag = true;
+      continue;
+    }
+    if (a === "--format") {
+      format = (argv[i + 1] ?? "").trim().toLowerCase();
+      i++;
+      continue;
+    }
+    if (a.startsWith("--format=")) {
+      format = a.slice("--format=".length).trim().toLowerCase();
+    }
+  }
+  if (format !== void 0) return format === "json";
+  return jsonFlag;
+}
 function argError(message, format) {
-  console.error(message);
-  console.error(USAGE);
   if (format === "json") {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION2 };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
+    console.error(USAGE);
   }
   process.exitCode = 2;
 }
 async function main() {
-  const jsonRequested = process.argv.includes("--json");
+  const jsonRequested = wantsJson(process.argv);
   let values;
   let positionals;
   try {
@@ -5113,42 +5157,44 @@ async function main() {
     return;
   }
   if (values.version) {
-    console.log(VERSION);
+    console.log(VERSION2);
     return;
   }
-  const formatRaw = values.format ?? (values.json ? "json" : "text");
-  if (formatRaw !== "text" && formatRaw !== "json" && formatRaw !== "github") {
+  const formatRaw = (values.format ?? (values.json ? "json" : "text")).trim().toLowerCase();
+  const normalizedFormat = formatRaw === "github-actions" ? "github" : formatRaw;
+  if (normalizedFormat !== "text" && normalizedFormat !== "json" && normalizedFormat !== "github") {
     argError('--format must be "text", "json", or "github"', jsonRequested ? "json" : "text");
     return;
   }
-  const format = formatRaw;
+  const format = normalizedFormat;
   if (positionals[0] !== "check") {
     argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, format);
     return;
   }
-  const ifNoTests = values["if-no-tests"];
-  if (ifNoTests !== "pass" && ifNoTests !== "fail") {
+  const ifNoTestsRaw = (values["if-no-tests"] ?? "fail").trim().toLowerCase();
+  if (ifNoTestsRaw !== "pass" && ifNoTestsRaw !== "fail") {
     argError('--if-no-tests must be "pass" or "fail"', format);
     return;
   }
+  const ifNoTests = ifNoTestsRaw;
   let timeoutMs;
   if (values.timeout !== void 0) {
     timeoutMs = Number(values.timeout);
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError("--timeout must be a positive number of milliseconds", format);
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+      argError("--timeout must be a positive integer number of milliseconds", format);
       return;
     }
   }
   const result = await runCheck({
-    cwd: values.cwd,
-    base: values.base,
-    head: values.head,
-    testCmd: values["test-cmd"],
+    cwd: (values.cwd ?? process.cwd()).trim() || process.cwd(),
+    base: values.base?.trim() || void 0,
+    head: values.head?.trim() || void 0,
+    testCmd: values["test-cmd"]?.trim() || void 0,
     allowImport: values["allow-import"],
     ifNoTests,
     timeoutMs
   });
-  result.version = VERSION;
+  result.version = VERSION2;
   const text = formatText(result);
   if (format === "json") {
     console.error(text);
@@ -5162,10 +5208,11 @@ async function main() {
 }
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
-  if (process.argv.includes("--json")) {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
+  if (wantsJson(process.argv)) {
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION2 };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
   }
   process.exitCode = 2;
 });

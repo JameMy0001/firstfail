@@ -20,6 +20,11 @@ import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
 
+// Injected at build time (scripts/build.mjs) from package.json. The typeof guard
+// keeps unbundled/test runs from crashing with a ReferenceError.
+declare const __FIRSTFAIL_VERSION__: string | undefined;
+const VERSION: string = typeof __FIRSTFAIL_VERSION__ === 'string' ? __FIRSTFAIL_VERSION__ : '0.0.0-dev';
+
 export interface CheckOptions {
   cwd: string;
   base?: string;
@@ -31,7 +36,7 @@ export interface CheckOptions {
 }
 
 function errorResult(reason: string, baseSha: string, headSha: string): VerdictResult {
-  return { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason, baseSha, headSha, cases: [] };
+  return { schemaVersion: 1, version: VERSION, verdict: 'ERROR', exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
 
 function resolveOutcome(report: RunnerReport, file: string, name: string, side: 'base' | 'head'): OutcomeKind | 'MISSING' {
@@ -54,15 +59,25 @@ function reasonFor(cases: CaseVerdict[]): string {
 }
 
 export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
-  const cwd = opts.cwd;
+  const cwd = opts.cwd.trim() || opts.cwd;
+  const baseArg = opts.base?.trim() || undefined;
+  const headArg = opts.head?.trim() || undefined;
+  const testCmdArg = opts.testCmd?.trim() || undefined;
   const allowImport = opts.allowImport ?? false;
-  const ifNoTests = opts.ifNoTests ?? 'fail';
+  const ifNoTestsRaw = (opts.ifNoTests ?? 'fail').trim().toLowerCase();
+  if (ifNoTestsRaw !== 'pass' && ifNoTestsRaw !== 'fail') {
+    return errorResult('--if-no-tests must be "pass" or "fail"', '', '');
+  }
+  const ifNoTests = ifNoTestsRaw as 'pass' | 'fail';
+  if (opts.timeoutMs !== undefined && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
+    return errorResult('--timeout must be a positive integer number of milliseconds', '', '');
+  }
 
   let baseSha: string;
   let headSha: string;
   try {
-    const base = opts.base ?? (await defaultBase(cwd));
-    const range = await resolveRange(cwd, base, opts.head ?? 'HEAD');
+    const base = baseArg ?? (await defaultBase(cwd));
+    const range = await resolveRange(cwd, base, headArg ?? 'HEAD');
     baseSha = range.baseSha;
     headSha = range.headSha;
   } catch (e) {
@@ -79,16 +94,23 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
 
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: 'no test files changed', baseSha, headSha, cases: [] };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: 'no test files changed', baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
 
-    const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
+    const testPaths = testFiles.map((f) => f.path);
+    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
-    if (!command || !runnerId) {
+    if (!command) {
+      const py = testPaths.filter((p) => p.toLowerCase().endsWith('.py'));
+      if (py.length > 0 && py.length < testPaths.length) {
+        return fail('mixed Python and JS changed test files are not supported; run them separately');
+      }
       return fail('cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd');
     }
+    if (!runnerId) {
+      return fail(`unsupported test command "${command}" (supported: vitest, jest, pytest)`);
+    }
     const adapter = adapters[runnerId];
-    const testPaths = testFiles.map((f) => f.path);
 
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');
@@ -132,8 +154,8 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       const headFileError = headRun.report.fileErrors.find((e) => testPaths.includes(e.file));
       if (headFileError) {
         return {
-          schemaVersion: 1, verdict: 'BROKEN', exitCode: 1, reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
-          baseSha, headSha, cases: [],
+          schemaVersion: 1, version: VERSION, verdict: 'BROKEN', exitCode: 1, reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
+          baseSha, headSha, changedCaseCount: 0, cases: [],
         };
       }
 
@@ -156,7 +178,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         return { ...seed, base, head, status };
       });
       const agg: { verdict: Verdict; exitCode: 0 | 1 | 2 } = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
+      return { schemaVersion: 1, version: VERSION, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
     } finally {
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);

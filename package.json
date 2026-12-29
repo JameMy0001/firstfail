@@ -31,6 +31,7 @@
   },
   "files": [
     "dist",
+    "schema",
     "action.yml",
     "README.md",
     "LICENSE"

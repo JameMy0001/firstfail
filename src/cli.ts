@@ -19,7 +19,7 @@ Options:
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
-  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations
+  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations (alias: github-actions). If set, --format takes precedence over --json
   --json                   Alias for --format json
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
@@ -27,18 +27,41 @@ Options:
 
 type OutputFormat = 'text' | 'json' | 'github';
 
+function wantsJson(argv: string[]): boolean {
+  let jsonFlag = false;
+  let format: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--json') {
+      jsonFlag = true;
+      continue;
+    }
+    if (a === '--format') {
+      format = (argv[i + 1] ?? '').trim().toLowerCase();
+      i++;
+      continue;
+    }
+    if (a.startsWith('--format=')) {
+      format = a.slice('--format='.length).trim().toLowerCase();
+    }
+  }
+  if (format !== undefined) return format === 'json';
+  return jsonFlag;
+}
+
 function argError(message: string, format: OutputFormat): void {
-  console.error(message);
-  console.error(USAGE);
   if (format === 'json') {
-    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
+    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
+    console.error(USAGE);
   }
   process.exitCode = 2;
 }
 
 async function main(): Promise<void> {
-  const jsonRequested = process.argv.includes('--json');
+  const jsonRequested = wantsJson(process.argv);
   let values: {
     base?: string;
     head?: string;
@@ -85,35 +108,37 @@ async function main(): Promise<void> {
     console.log(VERSION);
     return;
   }
-  const formatRaw = values.format ?? (values.json ? 'json' : 'text');
-  if (formatRaw !== 'text' && formatRaw !== 'json' && formatRaw !== 'github') {
+  const formatRaw = (values.format ?? (values.json ? 'json' : 'text')).trim().toLowerCase();
+  const normalizedFormat = formatRaw === 'github-actions' ? 'github' : formatRaw;
+  if (normalizedFormat !== 'text' && normalizedFormat !== 'json' && normalizedFormat !== 'github') {
     argError('--format must be "text", "json", or "github"', jsonRequested ? 'json' : 'text');
     return;
   }
-  const format = formatRaw as OutputFormat;
+  const format = normalizedFormat as OutputFormat;
   if (positionals[0] !== 'check') {
     argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, format);
     return;
   }
-  const ifNoTests = values['if-no-tests'];
-  if (ifNoTests !== 'pass' && ifNoTests !== 'fail') {
+  const ifNoTestsRaw = (values['if-no-tests'] ?? 'fail').trim().toLowerCase();
+  if (ifNoTestsRaw !== 'pass' && ifNoTestsRaw !== 'fail') {
     argError('--if-no-tests must be "pass" or "fail"', format);
     return;
   }
+  const ifNoTests = ifNoTestsRaw as 'pass' | 'fail';
   let timeoutMs: number | undefined;
   if (values.timeout !== undefined) {
     timeoutMs = Number(values.timeout);
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError('--timeout must be a positive number of milliseconds', format);
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+      argError('--timeout must be a positive integer number of milliseconds', format);
       return;
     }
   }
 
   const result = await runCheck({
-    cwd: values.cwd as string,
-    base: values.base,
-    head: values.head,
-    testCmd: values['test-cmd'],
+    cwd: ((values.cwd as string | undefined) ?? process.cwd()).trim() || process.cwd(),
+    base: (values.base as string | undefined)?.trim() || undefined,
+    head: (values.head as string | undefined)?.trim() || undefined,
+    testCmd: (values['test-cmd'] as string | undefined)?.trim() || undefined,
     allowImport: values['allow-import'] as boolean,
     ifNoTests,
     timeoutMs,
@@ -133,10 +158,11 @@ async function main(): Promise<void> {
 
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
-  if (process.argv.includes('--json')) {
-    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
+  if (wantsJson(process.argv)) {
+    const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
+  } else {
+    console.error(message);
   }
   process.exitCode = 2;
 });

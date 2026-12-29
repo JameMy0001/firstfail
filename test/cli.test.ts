@@ -42,6 +42,8 @@ describe('CLI', () => {
     const help = run(projectRoot, ['--help']);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('Usage: firstfail check');
+    expect(help.stdout).toContain('github-actions');
+    expect(help.stdout).toContain('--format takes precedence over --json');
     const version = run(projectRoot, ['--version']);
     expect(version.status).toBe(0);
     expect(version.stdout.trim()).toBe(pkg.version);
@@ -65,13 +67,83 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
   });
 
+  it('emits a JSON error object for parse errors when --format json is passed', () => {
+    const res = run(projectRoot, ['check', '--format', 'json', '--nope']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
+  });
+
+  it('omits usage text on stderr for JSON parse errors', () => {
+    const res = run(projectRoot, ['check', '--format', 'json', '--nope']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).not.toContain('Usage:');
+    expect(res.stderr.trim()).toBe('');
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
+  });
+
+  it('uses last --format value when deciding JSON mode for parse errors', () => {
+    const jsonLast = run(projectRoot, ['check', '--format', 'text', '--format', 'json', '--nope']);
+    expect(jsonLast.status).toBe(2);
+    expect(jsonLast.stderr.trim()).toBe('');
+    expect(JSON.parse(jsonLast.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+
+    const textLast = run(projectRoot, ['check', '--format', 'json', '--format', 'text', '--nope']);
+    expect(textLast.status).toBe(2);
+    expect(textLast.stderr).toContain('Usage:');
+    expect(textLast.stdout.trim()).toBe('');
+  });
+
+  it('uses wantsJson in crash handler so --format json emits JSON on unexpected errors', () => {
+    const src = readFileSync(join(projectRoot, 'src', 'cli.ts'), 'utf8');
+    const catchBlock = src.slice(src.indexOf('main().catch'));
+    expect(catchBlock).toContain('wantsJson(process.argv)');
+    expect(catchBlock).not.toContain("process.argv.includes('--json')");
+  });
+
+  it('reports unsupported --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'mocha', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'unsupported test command "mocha" (supported: vitest, jest, pytest)',
+    });
+  });
+
+  it('reports mixed Python/JS changed test files clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+      'tests/test_math.py': 'def test_add():\n    assert 1 + 1 == 2\n',
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('more', () => { expect(2+2).toBe(4); });\n",
+      'tests/test_math.py': 'def test_add():\n    assert 1 + 1 == 2\n\ndef test_more():\n    assert 2 + 2 == 4\n',
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'mixed Python and JS changed test files are not supported; run them separately',
+    });
+  });
+
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);
-    expect(JSON.parse(bad.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive number of milliseconds' });
+    expect(JSON.parse(bad.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
     const zero = run(projectRoot, ['check', '--timeout', '0', '--json']);
     expect(zero.status).toBe(2);
-    expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+    expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
+    const fractional = run(projectRoot, ['check', '--timeout', '1.5', '--json']);
+    expect(fractional.status).toBe(2);
+    expect(JSON.parse(fractional.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
   });
 
   it('includes schemaVersion in JSON error output', () => {
@@ -82,6 +154,46 @@ describe('CLI', () => {
     expect(payload.exitCode).toBe(2);
     expect(payload.schemaVersion).toBe(1);
     expect(typeof payload.version).toBe('string');
+  });
+
+  it('accepts --format case-insensitively', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', 'main~1', '--format', 'JSON', '--if-no-tests', 'pass']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+  });
+
+  it('accepts --if-no-tests case-insensitively', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', 'main~1', '--json', '--if-no-tests', 'PASS']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+  });
+
+  it('accepts --format and --if-no-tests values with surrounding whitespace', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', 'main~1', '--json', '--format', ' JSON ', '--if-no-tests', ' PASS ']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+  });
+
+  it('trims --base and --head values', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', ' main~1 ', '--head', ' HEAD ', '--json', '--if-no-tests', 'pass']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+  });
+
+  it('includes changedCaseCount in JSON output', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', '--base', 'main~1', '--json', '--if-no-tests', 'pass']);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0, changedCaseCount: 0 });
   });
 
   it('runs a check end to end, including KEY=VALUE prefixes in --test-cmd', () => {

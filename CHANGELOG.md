@@ -4,10 +4,38 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Document JSON-mode stderr/stdout behavior in README.
+- Reject mixed Python/JS changed test file sets during runner detection (return no runner instead of mis-detecting).
+
+- Include `changedCaseCount` in JSON output and schema (and keep action `changed-count` output populated).
+- Document `changedCaseCount` in README JSON flag description and example.
+- Fix action step summary to show `changed-count` correctly.
+- Make action report/log output tolerant of a missing report file.
+- Trim `--base`, `--head`, `--test-cmd`, and `--cwd` values before use (CLI and `runCheck` API).
+- Emit JSON error output for parse errors when `--format json` is used (not only `--json`).
+- Omit usage text on stderr for JSON-mode CLI errors (JSON is still emitted on stdout).
+- Emit JSON error output on unexpected crashes when `--format json` is used (not only `--json`).
+- Suppress plain stderr message for JSON-mode CLI errors/crashes (JSON is emitted on stdout only).
+- Reject invalid `timeoutMs` in `runCheck` API (positive integer milliseconds), matching CLI validation.
+- Normalize and validate `ifNoTests` in `runCheck` API (case/whitespace accepted; invalid values rejected), matching CLI.
+- Include `version` in `runCheck` API results (schema/contract parity with CLI JSON output).
+- Report clearer errors for unsupported `--test-cmd` and mixed Python/JS changed test files.
+- Use last `--format` value when deciding JSON mode for parse/crash errors (explicit `--format` takes precedence over `--json`).
+- Guard PR comment posting when the generated comment file is missing.
+- Default `changed-count` action output to `0` when result JSON is missing/has no count.
+- Include verdict in PR comment heading (matches step summary).
+- Document that explicit `--format` takes precedence over `--json` (help/README).
+- Include version/schema/base/head/changed-tests metadata in PR comment body (same as step summary).
+- Disallow unknown fields in JSON schema v1 (`additionalProperties: false`).
+- Show schema version in the action step summary.
+- Document `github-actions` format alias in README.
+- Accept `--format` / `--if-no-tests` values with surrounding whitespace.
+
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
+- Added machine-readable JSON Schema (`schema/firstfail.schema.json`).
 - Exposed action outputs: `version`, `reason`, `schema-version`, `changed-count`, `base-sha`, `head-sha`. (#17, #19, #20, #21)
 - Added community docs: Code of Conduct, PR template, contributing guide, FAQ. (#12, #15, #16)
-- Added CODEOWNERS.
+- Added CODEOWNERS and Dependabot config.
 
 ## 0.1.3 - 2026-12-29
 
