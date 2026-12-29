@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
+- Exposed action outputs: `version`, `reason`, `schema-version`, `changed-count`. (#17, #19, #20, #21)
 - Added community docs: Code of Conduct, PR template, contributing guide, FAQ. (#12)
 
 ## 0.1.3 - 2026-12-29

@@ -131,7 +131,7 @@ jobs:
           comment: true
 ```
 
-Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`, `version`, `reason`, `schema-version`. The result is always written to the job summary. Use `--format github` in your own scripts when you want inline workflow annotations.
+Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`, `version`, `reason`, `schema-version`, `changed-count`. The result is always written to the job summary. Use `--format github` in your own scripts when you want inline workflow annotations.
 
 - Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories into its temporary worktrees.
 - Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.
