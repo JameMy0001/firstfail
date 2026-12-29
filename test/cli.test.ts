@@ -74,6 +74,16 @@ describe('CLI', () => {
     expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
   });
 
+  it('includes schemaVersion in JSON error output', () => {
+    const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
+    expect(bad.status).toBe(2);
+    const payload = JSON.parse(bad.stdout);
+    expect(payload.verdict).toBe('ERROR');
+    expect(payload.exitCode).toBe(2);
+    expect(payload.schemaVersion).toBe(1);
+    expect(typeof payload.version).toBe('string');
+  });
+
   it('runs a check end to end, including KEY=VALUE prefixes in --test-cmd', () => {
     const dir = createRepo({
       'package.json': JSON.stringify({ type: 'module' }),
