@@ -5017,6 +5017,12 @@ async function runCheck(opts) {
 }
 
 // src/report.ts
+function escapeAnnotation(s) {
+  return s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+}
+function escapeAnnotationProp(s) {
+  return escapeAnnotation(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+}
 function formatText(result) {
   const lines = [
     `firstfail: ${result.verdict} (exit ${result.exitCode}) \u2014 ${result.reason}`,
@@ -5025,6 +5031,20 @@ function formatText(result) {
       (c) => `  ${c.status.padEnd(17)} ${c.file} \u203A ${c.name} (base: ${c.base}, head: ${c.head})`
     )
   ];
+  return lines.join("\n");
+}
+function formatGithub(result) {
+  const lines = [formatText(result)];
+  for (const c of result.cases) {
+    if (c.status === "PROVEN") continue;
+    const level = c.status === "BROKEN" || c.status === "UNVERIFIED" ? "error" : "warning";
+    const msg = `${c.status}: ${c.name} (base: ${c.base}, head: ${c.head})`;
+    lines.push(`::${level} file=${escapeAnnotationProp(c.file)}::${escapeAnnotation(msg)}`);
+  }
+  if (result.cases.length === 0 && result.verdict !== "PROVEN") {
+    const level = result.exitCode === 0 ? "notice" : result.verdict === "ERROR" || result.verdict === "BROKEN" ? "error" : "warning";
+    lines.push(`::${level} ::${escapeAnnotation(`firstfail: ${result.verdict} \u2014 ${result.reason}`)}`);
+  }
   return lines.join("\n");
 }
 
@@ -5040,15 +5060,16 @@ Options:
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
-  --json                   Print JSON to stdout (human report goes to stderr)
+  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations
+  --json                   Alias for --format json
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
   -V, --version            Show the version`;
-function argError(message, json) {
+function argError(message, format) {
   console.error(message);
   console.error(USAGE);
-  if (json) {
-    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [] };
+  if (format === "json") {
+    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
@@ -5068,6 +5089,7 @@ async function main() {
         "allow-import": { type: "boolean", default: false },
         "if-no-tests": { type: "string", default: "fail" },
         timeout: { type: "string" },
+        format: { type: "string" },
         cwd: { type: "string", default: process.cwd() },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "V", default: false }
@@ -5076,7 +5098,7 @@ async function main() {
     values = parsed.values;
     positionals = parsed.positionals;
   } catch (e) {
-    argError(e instanceof Error ? e.message : String(e), jsonRequested);
+    argError(e instanceof Error ? e.message : String(e), jsonRequested ? "json" : "text");
     return;
   }
   if (values.help) {
@@ -5087,20 +5109,26 @@ async function main() {
     console.log(VERSION);
     return;
   }
+  const formatRaw = values.format ?? (values.json ? "json" : "text");
+  if (formatRaw !== "text" && formatRaw !== "json" && formatRaw !== "github") {
+    argError('--format must be "text", "json", or "github"', jsonRequested ? "json" : "text");
+    return;
+  }
+  const format = formatRaw;
   if (positionals[0] !== "check") {
-    argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, values.json === true);
+    argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, format);
     return;
   }
   const ifNoTests = values["if-no-tests"];
   if (ifNoTests !== "pass" && ifNoTests !== "fail") {
-    argError('--if-no-tests must be "pass" or "fail"', values.json === true);
+    argError('--if-no-tests must be "pass" or "fail"', format);
     return;
   }
   let timeoutMs;
   if (values.timeout !== void 0) {
     timeoutMs = Number(values.timeout);
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError("--timeout must be a positive number of milliseconds", values.json === true);
+      argError("--timeout must be a positive number of milliseconds", format);
       return;
     }
   }
@@ -5113,10 +5141,13 @@ async function main() {
     ifNoTests,
     timeoutMs
   });
+  result.version = VERSION;
   const text = formatText(result);
-  if (values.json) {
+  if (format === "json") {
     console.error(text);
     console.log(JSON.stringify(result));
+  } else if (format === "github") {
+    console.log(formatGithub(result));
   } else {
     console.log(text);
   }
@@ -5126,7 +5157,7 @@ main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   console.error(message);
   if (process.argv.includes("--json")) {
-    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [] };
+    const result = { verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;

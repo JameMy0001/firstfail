@@ -45,7 +45,8 @@ npx firstfail check --base origin/main
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
-| `--json` | off | Print machine-readable JSON to stdout (human report goes to stderr) |
+| `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations; `json` prints machine-readable JSON to stdout |
+| `--json` | off | Alias for `--format json` (JSON output includes a `version` field) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |
 | `-V`, `--version` |  | Show version |
@@ -121,7 +122,7 @@ jobs:
           comment: true
 ```
 
-Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`. The result is always written to the job summary.
+Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`. The result is always written to the job summary. Use `--format github` in your own scripts when you want inline workflow annotations.
 
 - Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories into its temporary worktrees.
 - Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.

@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { runCheck } from './check.js';
-import { formatText } from './report.js';
+import { formatGithub, formatText } from './report.js';
 import type { VerdictResult } from './types.js';
 
 // Injected at build time (scripts/build.mjs) from package.json so the CLI
@@ -19,16 +19,19 @@ Options:
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
-  --json                   Print JSON to stdout (human report goes to stderr)
+  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations
+  --json                   Alias for --format json
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
   -V, --version            Show the version`;
 
-function argError(message: string, json: boolean): void {
+type OutputFormat = 'text' | 'json' | 'github';
+
+function argError(message: string, format: OutputFormat): void {
   console.error(message);
   console.error(USAGE);
-  if (json) {
-    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [] };
+  if (format === 'json') {
+    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
@@ -44,6 +47,7 @@ async function main(): Promise<void> {
     'allow-import'?: boolean;
     'if-no-tests'?: string;
     timeout?: string;
+    format?: string;
     cwd?: string;
     help?: boolean;
     version?: boolean;
@@ -60,6 +64,7 @@ async function main(): Promise<void> {
         'allow-import': { type: 'boolean', default: false },
         'if-no-tests': { type: 'string', default: 'fail' },
         timeout: { type: 'string' },
+        format: { type: 'string' },
         cwd: { type: 'string', default: process.cwd() },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'V', default: false },
@@ -68,7 +73,7 @@ async function main(): Promise<void> {
     values = parsed.values;
     positionals = parsed.positionals;
   } catch (e) {
-    argError(e instanceof Error ? e.message : String(e), jsonRequested);
+    argError(e instanceof Error ? e.message : String(e), jsonRequested ? 'json' : 'text');
     return;
   }
 
@@ -80,20 +85,26 @@ async function main(): Promise<void> {
     console.log(VERSION);
     return;
   }
+  const formatRaw = values.format ?? (values.json ? 'json' : 'text');
+  if (formatRaw !== 'text' && formatRaw !== 'json' && formatRaw !== 'github') {
+    argError('--format must be "text", "json", or "github"', jsonRequested ? 'json' : 'text');
+    return;
+  }
+  const format = formatRaw as OutputFormat;
   if (positionals[0] !== 'check') {
-    argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, values.json === true);
+    argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, format);
     return;
   }
   const ifNoTests = values['if-no-tests'];
   if (ifNoTests !== 'pass' && ifNoTests !== 'fail') {
-    argError('--if-no-tests must be "pass" or "fail"', values.json === true);
+    argError('--if-no-tests must be "pass" or "fail"', format);
     return;
   }
   let timeoutMs: number | undefined;
   if (values.timeout !== undefined) {
     timeoutMs = Number(values.timeout);
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError('--timeout must be a positive number of milliseconds', values.json === true);
+      argError('--timeout must be a positive number of milliseconds', format);
       return;
     }
   }
@@ -107,10 +118,13 @@ async function main(): Promise<void> {
     ifNoTests,
     timeoutMs,
   });
+  result.version = VERSION;
   const text = formatText(result);
-  if (values.json) {
+  if (format === 'json') {
     console.error(text);
     console.log(JSON.stringify(result));
+  } else if (format === 'github') {
+    console.log(formatGithub(result));
   } else {
     console.log(text);
   }
@@ -121,7 +135,7 @@ main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   console.error(message);
   if (process.argv.includes('--json')) {
-    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [] };
+    const result: VerdictResult = { verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;

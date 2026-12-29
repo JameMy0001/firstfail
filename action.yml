@@ -63,6 +63,24 @@ runs:
         verdict=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).verdict)}catch{console.log('ERROR')}" "$OUT/result.json")
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        node -e "
+          const fs=require('fs');
+          const esc=s=>String(s).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
+          const prop=s=>esc(s).replace(/:/g,'%3A').replace(/,/g,'%2C');
+          try{
+            const r=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));
+            for(const c of (r.cases||[])){
+              if(c.status==='PROVEN') continue;
+              const level=(c.status==='BROKEN'||c.status==='UNVERIFIED')?'error':'warning';
+              console.log('::'+level+' file='+prop(c.file)+'::'+esc(c.status+': '+c.name+' (base: '+c.base+', head: '+c.head+')'));
+            }
+            if((r.cases||[]).length===0 && r.verdict!=='PROVEN'){
+              const level=r.exitCode===0?'notice':(r.verdict==='ERROR'||r.verdict==='BROKEN'?'error':'warning');
+              console.log('::'+level+' ::'+esc('firstfail: '+r.verdict+' — '+r.reason));
+            }
+          }catch{}
+        " "$OUT/result.json"
+        cat "$OUT/report.txt"
         { echo "### firstfail: $verdict"; echo '````'; cat "$OUT/report.txt"; echo '````'; } >> "$GITHUB_STEP_SUMMARY"
         exit 0
     - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
