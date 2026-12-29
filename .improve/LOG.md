@@ -39,3 +39,13 @@
 - Commit: 2b5f64b
 - Notes: PROVEN-friendly (modified/added test + src change in same PR; test fails on base build).
 - Next: B3 docs JSON output example / B9 schema mention.
+
+## Round 5 (reflection)
+- Work: Added JSON output example to README (docs/DX). 5-round reflection.
+- Why: Makes schema/contract easier to consume.
+- TDD: N/A (docs only).
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (70 passed, 4 skipped).
+- Result: PASS
+- Commit: (this commit)
+- Reflection (rounds 1-5): Project improved in contract/DX without touching verdict semantics. Added schema artifact+contract test (PROVEN-friendly), tightened timeout validation, improved action summary, normalized --format, added JSON example. No regressions; CI-safe patterns respected (avoid VACUOUS tests). Direction is good: small safe increments.
+- Next: B5 smoke script/test strategy, B12 small report edge case, or check CLI error/help consistency.

@@ -64,6 +64,23 @@ Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`,
 
 JSON output schema (v1): [`schema/firstfail.schema.json`](schema/firstfail.schema.json).
 
+Example (`--format json`):
+
+```json
+{
+  "schemaVersion": 1,
+  "version": "0.1.3",
+  "verdict": "PROVEN",
+  "exitCode": 0,
+  "reason": "1 changed test(s): 1 PROVEN",
+  "baseSha": "<base>",
+  "headSha": "<head>",
+  "cases": [
+    { "file": "test/cart.test.ts", "name": "cart total", "base": "RED", "head": "PASS", "status": "PROVEN" }
+  ]
+}
+```
+
 ## Supported runners
 
 | Runner | Example `--test-cmd` | Structured report |
