@@ -257,4 +257,4 @@
 - Fix: `action.yml` normalizes `changedCount=${changedCount:-0}` after JSON extraction before writing outputs.
 - Verify: build PASS; typecheck PASS; npm test PASS (89 passed, 4 skipped).
 - Result: PASS
-- Commit: <pending>
+- Commit: 1ee1097
