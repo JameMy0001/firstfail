@@ -35,6 +35,9 @@ outputs:
   exit-code:
     description: The firstfail exit code (0, 1, or 2).
     value: ${{ steps.run.outputs.exit-code }}
+  version:
+    description: The firstfail CLI version.
+    value: ${{ steps.run.outputs.version }}
 runs:
   using: composite
   steps:
@@ -61,8 +64,10 @@ runs:
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${ARGS[@]}" > "$OUT/result.json" 2> "$OUT/report.txt"
         code=$?
         verdict=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).verdict)}catch{console.log('ERROR')}" "$OUT/result.json")
+        version=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).version||'')}catch{console.log('')}" "$OUT/result.json")
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
         node -e "
           const fs=require('fs');
           const esc=s=>String(s).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
