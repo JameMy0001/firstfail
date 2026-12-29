@@ -120,3 +120,10 @@
 - Commit: 908e0ed
 - Notes: Action-only summary change; no verdict logic changed.
 - Next: small safe DX/docs improvement (B2 or README/action docs consistency) or code-edge case.
+
+## Round 13
+- Time: 2026-12-29 (local)
+- Work: `--format json` parse errors now emit JSON error output (not only `--json`). Added TDD CLI test for parse failure with `--format json --nope`; fixed argv JSON-intent detection (`wantsJson`) to recognize `--format json`/`--format=json` case-insensitively.
+- Verify: build PASS; typecheck PASS; npm test PASS (78 passed, 4 skipped).
+- Result: PASS
+- Commit: 0769361

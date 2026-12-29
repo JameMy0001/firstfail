@@ -27,3 +27,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B17 | Action summary/comment fail if report.txt missing | bug/DX | 2 | 1 | 1 | 2 | DONE round 10 (bcf707f) |
 | B18 | Trim --base/--head/--test-cmd/--cwd values | DX/bug | 2 | 1 | 1 | 2 | DONE round 11 (0f9adb7) |
 | B19 | Show schema version in action step summary | DX | 2 | 1 | 1 | 2 | DONE round 12 (908e0ed) |
+| B20 | Emit JSON error for parse errors when --format json is used (not only --json) | bug/DX | 2 | 1 | 1 | 2 | DONE round 13 (0769361) |
