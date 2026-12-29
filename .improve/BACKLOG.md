@@ -24,3 +24,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B14 | Trim whitespace for --format/--if-no-tests values | DX | 2 | 1 | 1 | 2 | DONE round 7 (2d115f3) |
 | B15 | Mention github-actions alias in --help | docs/DX | 1 | 1 | 1 | 0 | DONE round 8 (f930320) |
 | B16 | Action summary changed-count uses wrong var | bug/DX | 2 | 1 | 1 | 2 | DONE round 9 (68156e7) |
+| B17 | Action summary/comment fail if report.txt missing | bug/DX | 2 | 1 | 1 | 2 | DONE round 10 (bcf707f) |

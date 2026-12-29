@@ -89,3 +89,13 @@
 - Commit: 68156e7
 - Notes: Action-only bug fix; new test is PROVEN-friendly (reads action.yml from worktree; base action.yml lacks changedCount). No verdict logic changed.
 - Next: B12 small report edge case, or docs mention of schema file in package/README consistency.
+
+## Round 10
+- Work: Make action summary/comment report rendering tolerant of missing `report.txt`.
+- Why: `set -euo pipefail` would fail the action step before final exit if report file was unexpectedly missing.
+- TDD: Extended `test/action.test.ts` to require safe `cat "$OUT/report.txt" 2>/dev/null || true` (>=2 uses) and no bare cat; failed on old action.yml, passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (74 passed, 4 skipped).
+- Result: PASS
+- Commit: bcf707f
+- Notes: Action-only robustness fix; no verdict logic changed.
+- Next: small report/DX edge case (B12/B5 carefully) or schema/help discoverability (B2).
