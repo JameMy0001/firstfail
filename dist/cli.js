@@ -4912,6 +4912,9 @@ async function runCheck(opts) {
   const testCmdArg = opts.testCmd?.trim() || void 0;
   const allowImport = opts.allowImport ?? false;
   const ifNoTests = opts.ifNoTests ?? "fail";
+  if (opts.timeoutMs !== void 0 && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
+    return errorResult("--timeout must be a positive integer number of milliseconds", "", "");
+  }
   let baseSha;
   let headSha;
   try {

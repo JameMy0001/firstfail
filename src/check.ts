@@ -60,6 +60,9 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
   const testCmdArg = opts.testCmd?.trim() || undefined;
   const allowImport = opts.allowImport ?? false;
   const ifNoTests = opts.ifNoTests ?? 'fail';
+  if (opts.timeoutMs !== undefined && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
+    return errorResult('--timeout must be a positive integer number of milliseconds', '', '');
+  }
 
   let baseSha: string;
   let headSha: string;

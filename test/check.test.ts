@@ -35,6 +35,17 @@ describe('runCheck integration (vitest)', () => {
     expect(res.exitCode).toBe(0);
   }, 90000);
 
+  it('rejects invalid timeoutMs in API', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    for (const timeoutMs of [Number.NaN, 0, -1, 1.5]) {
+      const res = await runCheck({ ...opts(dir), timeoutMs });
+      expect(res.verdict).toBe('ERROR');
+      expect(res.exitCode).toBe(2);
+      expect(res.reason).toContain('--timeout');
+      expect(res.reason).toContain('positive integer');
+    }
+  }, 90000);
+
   it('PROVEN when a changed test fails on base and passes on head', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck(opts(dir));

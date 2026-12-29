@@ -283,3 +283,13 @@
 - Result: PASS (build PASS, typecheck PASS, tests PASS: 90 passed, 4 skipped; 9 files).
 - Commit: d38905d
 - Next: Round 32 — audit for small verifiable gap (CLI/help/docs/action/schema), prefer TDD bugfix/contract test, then verify/commit/record and continue loop.
+
+## Round 32
+- Type: bugfix/robustness (API contract)
+- Problem: `runCheck` accepted invalid `timeoutMs` values (NaN/0/negative/float). NaN/0 reached `runTests` and became an immediate timeout (`timed out after NaNms/0ms`) instead of a clear validation error; behavior was inconsistent with CLI validation.
+- TDD: added `test/check.test.ts` case `rejects invalid timeoutMs in API` (NaN/0/-1/1.5 => verdict ERROR, exitCode 2, reason contains `--timeout` and `positive integer`). RED before fix (reason was "base test run failed: timed out after NaNms"), PASS after fix.
+- Fix: `src/check.ts` validates `opts.timeoutMs` early (must be finite positive integer when provided) and returns `errorResult('--timeout must be a positive integer number of milliseconds', '', '')`.
+- Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (91 passed, 4 skipped; 9 files).
+- Result: PASS
+- Commit: <pending>
+- Next: round 33 (audit next small verifiable bug/DX gap; keep TDD where code changes).
