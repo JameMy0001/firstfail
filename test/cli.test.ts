@@ -42,6 +42,7 @@ describe('CLI', () => {
     const help = run(projectRoot, ['--help']);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('Usage: firstfail check');
+    expect(help.stdout).toContain('github-actions');
     const version = run(projectRoot, ['--version']);
     expect(version.status).toBe(0);
     expect(version.stdout.trim()).toBe(pkg.version);
