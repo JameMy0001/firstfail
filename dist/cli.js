@@ -4740,7 +4740,8 @@ function runnerFromCommand(cmd) {
   return null;
 }
 async function detectRunner(repoDir, testFiles) {
-  if (testFiles.length > 0 && testFiles.every((p) => p.toLowerCase().endsWith(".py"))) {
+  if (testFiles.length === 0) return null;
+  if (testFiles.every((p) => p.toLowerCase().endsWith(".py"))) {
     return { runner: "pytest", command: "python3 -m pytest" };
   }
   let pkg;
@@ -5038,6 +5039,7 @@ Options:
                            optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
+  --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
   --json                   Print JSON to stdout (human report goes to stderr)
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
@@ -5065,6 +5067,7 @@ async function main() {
         json: { type: "boolean", default: false },
         "allow-import": { type: "boolean", default: false },
         "if-no-tests": { type: "string", default: "fail" },
+        timeout: { type: "string" },
         cwd: { type: "string", default: process.cwd() },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "V", default: false }
@@ -5093,13 +5096,22 @@ async function main() {
     argError('--if-no-tests must be "pass" or "fail"', values.json === true);
     return;
   }
+  let timeoutMs;
+  if (values.timeout !== void 0) {
+    timeoutMs = Number(values.timeout);
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      argError("--timeout must be a positive number of milliseconds", values.json === true);
+      return;
+    }
+  }
   const result = await runCheck({
     cwd: values.cwd,
     base: values.base,
     head: values.head,
     testCmd: values["test-cmd"],
     allowImport: values["allow-import"],
-    ifNoTests
+    ifNoTests,
+    timeoutMs
   });
   const text = formatText(result);
   if (values.json) {

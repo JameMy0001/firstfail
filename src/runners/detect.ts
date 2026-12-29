@@ -42,7 +42,8 @@ export async function detectRunner(
   repoDir: string,
   testFiles: string[],
 ): Promise<{ runner: RunnerId; command: string } | null> {
-  if (testFiles.length > 0 && testFiles.every((p) => p.toLowerCase().endsWith('.py'))) {
+  if (testFiles.length === 0) return null;
+  if (testFiles.every((p) => p.toLowerCase().endsWith('.py'))) {
     return { runner: 'pytest', command: 'python3 -m pytest' };
   }
   let pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };

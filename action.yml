@@ -20,6 +20,10 @@ inputs:
     description: Exit behavior when no test files changed (pass or fail).
     required: false
     default: 'fail'
+  timeout:
+    description: Per-run timeout for each test command, in milliseconds.
+    required: false
+    default: '300000'
   comment:
     description: Post or update a PR comment (same-repo PRs with pull-requests write only).
     required: false
@@ -41,14 +45,17 @@ runs:
         INPUT_TEST_CMD: ${{ inputs.test-cmd }}
         INPUT_ALLOW_IMPORT: ${{ inputs.allow-import }}
         INPUT_IF_NO_TESTS: ${{ inputs.if-no-tests }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
         PR_BASE_REF: ${{ github.base_ref }}
       run: |
         set +e
         OUT="$RUNNER_TEMP/firstfail"
         mkdir -p "$OUT"
         BASE="$INPUT_BASE"
-        if [ -z "$BASE" ]; then BASE="origin/$PR_BASE_REF"; fi
-        ARGS=(check --cwd "$GITHUB_WORKSPACE" --base "$BASE" --head HEAD --if-no-tests "$INPUT_IF_NO_TESTS" --json)
+        if [ -z "$BASE" ] && [ -n "$PR_BASE_REF" ]; then BASE="origin/$PR_BASE_REF"; fi
+        ARGS=(check --cwd "$GITHUB_WORKSPACE" --head HEAD --if-no-tests "$INPUT_IF_NO_TESTS" --json)
+        if [ -n "$BASE" ]; then ARGS+=(--base "$BASE"); fi
+        if [ -n "$INPUT_TIMEOUT" ]; then ARGS+=(--timeout "$INPUT_TIMEOUT"); fi
         if [ "$INPUT_ALLOW_IMPORT" = "true" ]; then ARGS+=(--allow-import); fi
         if [ -n "$INPUT_TEST_CMD" ]; then ARGS+=(--test-cmd "$INPUT_TEST_CMD"); fi
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${ARGS[@]}" > "$OUT/result.json" 2> "$OUT/report.txt"
