@@ -43,6 +43,7 @@ describe('CLI', () => {
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('Usage: firstfail check');
     expect(help.stdout).toContain('github-actions');
+    expect(help.stdout).toContain('--format takes precedence over --json');
     const version = run(projectRoot, ['--version']);
     expect(version.status).toBe(0);
     expect(version.stdout.trim()).toBe(pkg.version);

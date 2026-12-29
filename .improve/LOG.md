@@ -267,3 +267,13 @@
 - Result: PASS
 - Commit: 7196471
 - Next: Round 30 (reflection round) — small verifiable improvement + reflect rounds 26-30, then continue loop.
+
+## Round 30
+- Problem/opportunity: `--format` precedence over `--json` (implemented round 27) was not documented in help/README; contract easy to miss.
+- TDD/verification note: updated existing help test to assert precedence text (test updated alongside source; full verify passed). No verdict logic changed.
+- Fix/docs: `src/cli.ts` help mentions `--format` takes precedence over `--json`; `README.md` --json row clarifies precedence; added assertion in `test/cli.test.ts` help test.
+- Verify: build PASS; typecheck PASS; npm test PASS (89 passed, 4 skipped).
+- Result: PASS
+- Commit: <pending>
+- Reflection (rounds 26-30): focused on CLI/action contract consistency without touching verdict semantics. R26 clarified real runner-selection errors (unsupported --test-cmd, mixed Python/JS) with TDD. R27 fixed wantsJson to use last --format and explicit --format precedence over --json (TDD, parse/crash mode). R28 defaulted action changed-count output to 0 when result missing (TDD). R29 aligned PR comment heading with step summary verdict (TDD). R30 documented format-over-json precedence in help/README with test assertion. Risks: source/string-based contract tests (action/help) are somewhat brittle but cheap and caught real drifts; no production verdict/ranking behavior changed. Dogfood-safe: new/changed tests were base-RED/contract-focused.
+- Next: Round 31 — audit for a small verifiable gap (CLI/report/action/schema/docs), prefer TDD bugfix/contract test, then verify/commit/record and continue loop.

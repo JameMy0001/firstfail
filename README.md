@@ -53,7 +53,7 @@ npx firstfail check --base origin/main
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
 | `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations (alias: `github-actions`); `json` prints machine-readable JSON to stdout |
-| `--json` | off | Alias for `--format json` (JSON includes `schemaVersion`, `version`, and `changedCaseCount`; JSON-mode errors go to stdout with quiet stderr) |
+| `--json` | off | Alias for `--format json`; if `--format` is set, it takes precedence (JSON includes `schemaVersion`, `version`, and `changedCaseCount`; JSON-mode errors go to stdout with quiet stderr) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |
 | `-V`, `--version` |  | Show version |

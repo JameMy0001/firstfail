@@ -19,7 +19,7 @@ Options:
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
-  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations (alias: github-actions)
+  --format <text|json|github>  Output format (default: text). "github" adds workflow annotations (alias: github-actions). If set, --format takes precedence over --json
   --json                   Alias for --format json
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help

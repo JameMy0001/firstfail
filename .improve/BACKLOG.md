@@ -44,3 +44,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B34 (r27, cli/contract): wantsJson uses last --format (explicit --format precedence over --json) for parse/crash JSON mode.
 - [x] B35 (r28, action/robustness): default changed-count output to 0 when result JSON is missing/has no count.
 - [x] B36 (r29, action/DX): PR comment heading includes verdict (matches step summary).
+- [x] B37 (r30, docs/contract): document explicit --format precedence over --json (help/README/test).
