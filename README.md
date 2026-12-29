@@ -32,6 +32,12 @@ firstfail runs only the test cases a PR added or touched against two commits: th
 - Not mutation testing.
 - Deterministic: no LLM, no API key, no network calls.
 
+## When to use it
+
+Use firstfail when a PR adds or changes tests and you want evidence that those tests fail before the fix.
+
+Do not use it as a replacement for your normal test suite, coverage, mutation testing, or security review. It answers one question: did the changed tests actually catch the old behavior?
+
 ## Quick start
 
 ```bash
@@ -163,6 +169,16 @@ npm run build
 `npm run build` bundles the CLI to `dist/cli.js`; run it before invoking `dist/cli.js` or the action locally.
 
 This repository runs firstfail on its own pull requests (`.github/workflows/firstfail.yml`). Releases are published to npm with provenance through Trusted Publishing when a GitHub release is published (`.github/workflows/release.yml`); no npm token is stored in the repository. See [CHANGELOG.md](CHANGELOG.md).
+
+## FAQ
+
+**Does it run the whole test suite?** No. It runs only changed test files, then reports changed test cases.
+
+**Does it need an API key or network access?** No. It is deterministic and local/git-based.
+
+**Why did a new passing test get `VACUOUS`?** Because it also passes on the base code, so it does not prove the old behavior was broken.
+
+**Why `DEPENDS_ON_CHANGE`?** The test failed to load on base (often because the PR introduced a new import/module). Use `--allow-import` only when that is acceptable evidence.
 
 ## License
 
