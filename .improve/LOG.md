@@ -26,6 +26,6 @@
 - TDD: N/A (action.yml workflow metadata only; no runtime code path).
 - Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (69 passed, 4 skipped).
 - Result: PASS
-- Commit: (this commit)
+- Commit: 3d5d411
 - Notes: Safe/docs-like action output change; no core logic touched.
 - Next: B3/B9 docs JSON example or small CLI DX (B4 case-insensitive format).
