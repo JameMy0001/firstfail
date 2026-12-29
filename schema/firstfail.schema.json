@@ -1,92 +1,117 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "firstfail result",
-  "description": "JSON output emitted by `firstfail check --json` (schemaVersion 1).",
-  "type": "object",
-  "additionalProperties": true,
-  "required": [
-    "schemaVersion",
-    "version",
-    "verdict",
-    "exitCode",
-    "reason",
-    "baseSha",
-    "headSha",
-    "changedCaseCount",
-    "cases"
-  ],
-  "properties": {
-    "schemaVersion": {
-      "const": 1,
-      "description": "Schema version for this JSON payload."
-    },
-    "version": {
-      "type": "string",
-      "description": "firstfail CLI version."
-    },
-    "verdict": {
-      "type": "string",
-      "enum": [
-        "PROVEN",
-        "PARTIAL",
-        "DEPENDS_ON_CHANGE",
-        "VACUOUS",
-        "BROKEN",
-        "UNVERIFIED",
-        "ADDED",
-        "NO_TESTS",
-        "ERROR"
-      ]
-    },
-    "exitCode": {
-      "type": "integer",
-      "enum": [0, 1, 2]
-    },
-    "reason": {
-      "type": "string"
-    },
-    "baseSha": {
-      "type": "string"
-    },
-    "headSha": {
-      "type": "string"
-    },
-    "changedCaseCount": {
-      "type": "integer",
-      "minimum": 0,
-      "description": "Number of changed test cases evaluated."
-    },
-    "cases": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": true,
-        "required": ["file", "name", "base", "head", "status"],
-        "properties": {
-          "file": { "type": "string" },
-          "name": { "type": "string" },
-          "base": { "$ref": "#/$defs/outcome" },
-          "head": { "$ref": "#/$defs/outcome" },
-          "status": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "firstfail result",
+    "description": "JSON output emitted by `firstfail check --json` (schemaVersion 1).",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "schemaVersion",
+        "version",
+        "verdict",
+        "exitCode",
+        "reason",
+        "baseSha",
+        "headSha",
+        "changedCaseCount",
+        "cases"
+    ],
+    "properties": {
+        "schemaVersion": {
+            "const": 1,
+            "description": "Schema version for this JSON payload."
+        },
+        "version": {
+            "type": "string",
+            "description": "firstfail CLI version."
+        },
+        "verdict": {
             "type": "string",
             "enum": [
-              "PROVEN",
-              "DEPENDS_ON_CHANGE",
-              "VACUOUS",
-              "BROKEN",
-              "UNVERIFIED",
-              "ADDED",
-              "ERROR"
+                "PROVEN",
+                "PARTIAL",
+                "DEPENDS_ON_CHANGE",
+                "VACUOUS",
+                "BROKEN",
+                "UNVERIFIED",
+                "ADDED",
+                "NO_TESTS",
+                "ERROR"
             ]
-          }
+        },
+        "exitCode": {
+            "type": "integer",
+            "enum": [
+                0,
+                1,
+                2
+            ]
+        },
+        "reason": {
+            "type": "string"
+        },
+        "baseSha": {
+            "type": "string"
+        },
+        "headSha": {
+            "type": "string"
+        },
+        "changedCaseCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of changed test cases evaluated."
+        },
+        "cases": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "file",
+                    "name",
+                    "base",
+                    "head",
+                    "status"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "base": {
+                        "$ref": "#/$defs/outcome"
+                    },
+                    "head": {
+                        "$ref": "#/$defs/outcome"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "PROVEN",
+                            "DEPENDS_ON_CHANGE",
+                            "VACUOUS",
+                            "BROKEN",
+                            "UNVERIFIED",
+                            "ADDED",
+                            "ERROR"
+                        ]
+                    }
+                }
+            }
         }
-      }
+    },
+    "$defs": {
+        "outcome": {
+            "type": "string",
+            "enum": [
+                "PASS",
+                "RED",
+                "LOAD_ERROR",
+                "SKIP",
+                "INFRA_ERROR",
+                "MISSING"
+            ]
+        }
     }
-  },
-  "$defs": {
-    "outcome": {
-      "type": "string",
-      "enum": ["PASS", "RED", "LOAD_ERROR", "SKIP", "INFRA_ERROR", "MISSING"]
-    }
-  }
 }

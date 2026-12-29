@@ -43,4 +43,13 @@ describe('formatText', () => {
     expect(props.changedCaseCount.type).toBe('integer');
     expect(props.changedCaseCount.minimum).toBe(0);
   });
+
+  it('disallows unknown fields in JSON schema (v1)', () => {
+    const schemaPath = join(repoRoot, 'schema', 'firstfail.schema.json');
+    const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
+    expect(schema.additionalProperties).toBe(false);
+    const props = schema.properties as Record<string, Record<string, unknown>>;
+    const caseSchema = (props.cases.items as Record<string, unknown>);
+    expect(caseSchema.additionalProperties).toBe(false);
+  });
 });

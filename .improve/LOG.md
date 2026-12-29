@@ -203,3 +203,9 @@
 - ผล: PASS (build/typecheck/test 82 passed, 4 skipped)
 - commit: a7fc5de
 - ถัดไป: รอบ 22 audit ต่อ (report/action/runner edge case หรือ docs drift เล็กๆ)
+
+## Round 22 (PASS)
+- งาน: schema v1 hardening — เพิ่ม TDD contract test ให้ top-level และ case item ห้าม field เกิน (`additionalProperties: false`) แล้วอัปเดต `schema/firstfail.schema.json` ให้สอดคล้อง
+- ผล: PASS (build/typecheck/test 82 passed, 4 skipped)
+- commit: (pending)
+- ถัดไป: รอบ 23 audit ต่อ (ดู action/report/docs contract drift เล็กๆ ที่ verify ได้)
