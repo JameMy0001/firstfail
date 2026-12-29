@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 - Make action report/log output tolerant of a missing report file.
 - Trim `--base`, `--head`, `--test-cmd`, and `--cwd` values before use.
 - Emit JSON error output for parse errors when `--format json` is used (not only `--json`).
+- Omit usage text on stderr for JSON-mode CLI errors (JSON is still emitted on stdout).
 - Show schema version in the action step summary.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 

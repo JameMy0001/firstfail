@@ -45,8 +45,9 @@ function wantsJson(argv: string[]): boolean {
 
 function argError(message: string, format: OutputFormat): void {
   console.error(message);
-  console.error(USAGE);
-  if (format === 'json') {
+  if (format !== 'json') {
+    console.error(USAGE);
+  } else {
     const result: VerdictResult = { schemaVersion: 1, verdict: 'ERROR', exitCode: 2, reason: message, baseSha: '', headSha: '', changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }

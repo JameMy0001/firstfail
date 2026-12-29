@@ -5090,8 +5090,9 @@ function wantsJson(argv) {
 }
 function argError(message, format) {
   console.error(message);
-  console.error(USAGE);
-  if (format === "json") {
+  if (format !== "json") {
+    console.error(USAGE);
+  } else {
     const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
