@@ -30,3 +30,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B20 | Emit JSON error for parse errors when --format json is used (not only --json) | bug/DX | 2 | 1 | 1 | 2 | DONE round 13 (0769361) |
 | B21 | JSON/action contract missing changedCaseCount (changed-count output empty) | bug/contract | 3 | 1 | 1 | 4 | DONE round 14 |
 | B22 | README JSON flag/example missing changedCaseCount mention | docs | 1 | 1 | 1 | 0 | DONE round 15 |
+| B23 | Omit usage text on stderr for JSON-mode CLI errors (keep JSON stdout) | DX/bug | 2 | 1 | 1 | 2 | DONE round 16 (fe15677) |

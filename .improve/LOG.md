@@ -151,3 +151,11 @@
 - Commit: ef31c4d
 - Reflection (rounds 11-15): fixes were small, verifiable, and mostly real contract/DX bugs (action wrong var/missing file tolerance, whitespace/case normalization, parse-error JSON mode, missing changedCaseCount in schema/output, docs drift). No verdict semantics changed. TDD caught regressions before fixes (all code changes had failing tests first; docs-only round 15 had build+full test verification). Risk pattern: string-based action.yml tests are brittle but effective for shell-template bugs; keep them focused. Next: audit for more contract mismatches (README/action/schema vs actual output), edge cases in changedCaseCount semantics, and small code-quality improvements.
 - Next: Round 16 — audit for another small verifiable issue (e.g. README/action output completeness, JSON example accuracy vs actual field names, or code edge case) and continue.
+
+## Round 16
+- Problem: JSON-mode CLI errors (`--format json` / `--json`) printed full usage text to stderr, noisy for machine consumers (JSON already on stdout).
+- TDD: added `test/cli.test.ts` "omits usage text on stderr for JSON parse errors" (RED on old code: stderr contained Usage), then fixed.
+- Fix: `src/cli.ts` `argError()` now prints only message to stderr in JSON mode and suppresses USAGE; JSON still emitted to stdout.
+- Also updated `CHANGELOG.md`.
+- Verify: build PASS, typecheck PASS, `npm test` PASS (79 passed, 4 skipped).
+- Commit: fe15677
