@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: JameMy0001/firstfail@v0.1.2
+      - uses: JameMy0001/firstfail@v0.1.3
         with:
           if-no-tests: pass
           comment: true

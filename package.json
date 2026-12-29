@@ -1,6 +1,6 @@
 {
   "name": "firstfail",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Prove the tests in your pull request actually test something.",
   "keywords": [
     "testing",
