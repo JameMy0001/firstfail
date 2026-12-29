@@ -127,3 +127,17 @@
 - Verify: build PASS; typecheck PASS; npm test PASS (78 passed, 4 skipped).
 - Result: PASS
 - Commit: 0769361
+
+## Round 14
+- Status: PASS
+- Time (UTC): 2026-12-28 (loop)
+- Focus (audit/discover): action advertises `changed-count` output and reads `result.changedCaseCount`, but CLI/JSON/schema never emitted `changedCaseCount` (output was always empty).
+- Change: added `changedCaseCount` to `VerdictResult` type, emitted it in all `runCheck`/CLI error JSON paths, added schema required integer property, updated changelog. TDD: added CLI test expecting `changedCaseCount: 0` on NO_TESTS JSON output (failed before fix, passed after).
+- Why: restores action/JSON contract so consumers can read changed-case count reliably.
+- Verify:
+  - `npm run build` PASS
+  - `npm run typecheck` PASS
+  - `npm test` PASS (78 passed, 4 skipped)
+- Commits: 8f5826a fix: include changedCaseCount in JSON output and schema
+- Risk/rollback: low (additive JSON field + schema update); rollback by reverting commit.
+- Next: round 15 reflection + continue scanning for small contract/DX bugs.
