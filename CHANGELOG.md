@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
+- Added community docs: Code of Conduct, PR template, contributing guide, FAQ. (#12)
+
 ## 0.1.3 - 2026-12-29
 
 - Added `ADDED` verdict/status for a changed test case that is missing on base but passes on head (non-blocking, not proof). (#8)

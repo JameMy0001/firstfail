@@ -1,34 +1,25 @@
-# Contributing to firstfail
+# Contributing
 
-Thanks for helping make `firstfail` better.
+Thanks for helping improve firstfail.
 
-## Development
+## Before opening a PR
 
-```bash
-npm ci
-npm test
-npm run typecheck
-npm run build
-```
+- Keep changes small and focused.
+- Run the local checks:
+  ```bash
+  npm run typecheck
+  npm run build
+  npm test
+  ```
+- If you change behavior, update `README.md` (and `CHANGELOG.md` when relevant).
 
-The `dist/` bundle is committed and must match `src/`. CI fails if `npm run build` produces a diff.
+## Tests and firstfail
 
-## Pull requests
+This repo dogfoods firstfail on pull requests. A PR that changes an existing test without making it fail on the base branch can be reported as `VACUOUS`. Prefer:
 
-- Keep changes focused and deterministic.
-- Add or update tests for behavior changes.
-- Run `npx firstfail check --base main` before opening a PR.
-- This repo dogfoods itself in `.github/workflows/firstfail.yml`.
+- a new test case that fails on base and passes on head (PROVEN), or
+- code/docs changes that do not require a changed test.
 
-## Reporting bugs
+## Reporting bugs / requesting features
 
-Please include:
-- the command you ran
-- the base/head refs
-- the runner (`vitest`, `jest`, or `pytest`)
-- the `firstfail` version (`firstfail --version`)
-- the JSON output (`firstfail check --json ...`) when possible
-
-## Release
-
-Releases are published from GitHub Releases via Trusted Publishing (`.github/workflows/release.yml`) with npm provenance.
+Use the GitHub issue templates. For security issues, see [SECURITY.md](SECURITY.md).
