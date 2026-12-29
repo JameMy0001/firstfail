@@ -281,4 +281,5 @@
 - Problem/opportunity: `runCheck` API did not trim `cwd/base/head/testCmd` (CLI trimmed since r11/r18 context, but programmatic callers could pass whitespace and fail ref resolution).
 - Changes: `src/check.ts` trims `cwd/base/head/testCmd` (empty -> undefined for optional args) before resolving range/detecting runner. Added PROVEN-friendly integration test `trims base and head option values` in `test/check.test.ts`. Updated `CHANGELOG.md`.
 - Result: PASS (build PASS, typecheck PASS, tests PASS: 90 passed, 4 skipped; 9 files).
-- Commit: <pending>
+- Commit: d38905d
+- Next: Round 32 — audit for small verifiable gap (CLI/help/docs/action/schema), prefer TDD bugfix/contract test, then verify/commit/record and continue loop.
