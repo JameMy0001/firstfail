@@ -168,7 +168,7 @@ npm run build
 
 `npm run build` bundles the CLI to `dist/cli.js`; run it before invoking `dist/cli.js` or the action locally.
 
-This repository runs firstfail on its own pull requests (`.github/workflows/firstfail.yml`). Releases are published to npm with provenance through Trusted Publishing when a GitHub release is published (`.github/workflows/release.yml`); no npm token is stored in the repository. See [CHANGELOG.md](CHANGELOG.md).
+This repository runs firstfail on its own pull requests (`.github/workflows/firstfail.yml`). Releases are published to npm with provenance through Trusted Publishing when a GitHub release is published (`.github/workflows/release.yml`); no npm token is stored in the repository. See [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## FAQ
 
