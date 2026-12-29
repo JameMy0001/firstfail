@@ -18,5 +18,5 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B8 | Validate `--timeout` accepts integer only? (currently Number allows floats) | bug/DX | 2 | 1 | 1 | 2 | DONE round 2 |
 | B9 | Add JSON output example file under docs/ | docs | 2 | 1 | 1 | 2 |  |
 | B10 | Consider including `schema` in npm package files | packaging | 2 | 1 | 1 | 2 | DONE round 1 |
-| B11 | Add action summary lines for version/schema/base/head | DX | 2 | 1 | 1 | 2 | action-only |
+| B11 | Add action summary lines for version/schema/base/head | DX | 2 | 1 | 1 | 2 | DONE round 3 |
 | B12 | `formatGithub`/report: include reason when no cases and status context? | DX | 1 | 1 | 1 | 0 | already mostly there |

@@ -115,7 +115,18 @@ runs:
           }catch{}
         " "$OUT/result.json"
         cat "$OUT/report.txt"
-        { echo "### firstfail: $verdict"; echo '````'; cat "$OUT/report.txt"; echo '````'; } >> "$GITHUB_STEP_SUMMARY"
+        {
+          echo "### firstfail: $verdict"
+          echo
+          echo "- Version: ${version:-unknown}"
+          echo "- Base: ${baseSha:-unknown}"
+          echo "- Head: ${headSha:-unknown}"
+          echo "- Changed tests: ${count:-0}"
+          echo
+          echo '````'
+          cat "$OUT/report.txt"
+          echo '````'
+        } >> "$GITHUB_STEP_SUMMARY"
         exit 0
     - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
       continue-on-error: true

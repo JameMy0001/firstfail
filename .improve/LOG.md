@@ -19,3 +19,13 @@
 - Commit: b26d477
 - Notes: PROVEN-friendly because modified CLI test builds src/cli.ts from worktree; base src rejects only non-positive/non-finite, head rejects non-integer.
 - Next: action summary DX (B11) or README JSON example (B3/B9).
+
+## Round 3
+- Work: Action step summary now includes version/base/head/changed-tests metadata in addition to report.
+- Why: Makes CI debugging faster without opening JSON artifact.
+- TDD: N/A (action.yml workflow metadata only; no runtime code path).
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (69 passed, 4 skipped).
+- Result: PASS
+- Commit: (this commit)
+- Notes: Safe/docs-like action output change; no core logic touched.
+- Next: B3/B9 docs JSON example or small CLI DX (B4 case-insensitive format).
