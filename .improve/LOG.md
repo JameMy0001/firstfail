@@ -16,6 +16,6 @@
 - TDD: Updated existing timeout test in `test/cli.test.ts` to expect integer validation and include `1.5` case; test failed on old CLI (old message / accepted float), then passed after fix.
 - Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (69 passed, 4 skipped).
 - Result: PASS
-- Commit: (this commit)
+- Commit: b26d477
 - Notes: PROVEN-friendly because modified CLI test builds src/cli.ts from worktree; base src rejects only non-positive/non-finite, head rejects non-integer.
 - Next: action summary DX (B11) or README JSON example (B3/B9).
