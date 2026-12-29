@@ -18,4 +18,9 @@ describe('action.yml', () => {
     expect(action.split(safe).length - 1).toBeGreaterThanOrEqual(2);
     expect(action).not.toMatch(bare);
   });
+
+  it('includes schema version in step summary', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('Schema version: ${schemaVersion:-unknown}');
+  });
 });

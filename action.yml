@@ -119,6 +119,7 @@ runs:
           echo "### firstfail: $verdict"
           echo
           echo "- Version: ${version:-unknown}"
+          echo "- Schema version: ${schemaVersion:-unknown}"
           echo "- Base: ${baseSha:-unknown}"
           echo "- Head: ${headSha:-unknown}"
           echo "- Changed tests: ${changedCount:-0}"
