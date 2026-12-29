@@ -233,3 +233,12 @@
 - Commit: 0444938
 - Reflection (rounds 21-25): improvements strengthened contract/robustness without touching verdict semantics. R21 hardened schema contract test for changedCaseCount; R22 enforced `additionalProperties:false` (TDD) to prevent silent schema drift; R23 fixed action PR comment to include same metadata as step summary (TDD, caught weak test first); R24 added missing comment-file guard (TDD). R25 clarified JSON stderr/stdout behavior in docs. Risks: action.yml tests remain string/structure-based (brittle but effective for YAML shell snippets); schema `additionalProperties:false` is stricter for consumers but matches intended contract. Dogfood-safe: no tests added that pass on base except docs-only round; code rounds used PROVEN-friendly/base-RED tests.
 - Next: Round 26 — audit for small verifiable code/docs gap (consider runner/report edge cases or CLI help/doc consistency), then TDD/verify/commit.
+
+## Round 26
+- Work: Clarified runner-selection errors. When `--test-cmd` is unsupported (runner cannot be identified), CLI/check now returns explicit `unsupported test command "<cmd>" (supported: vitest, jest, pytest)` instead of generic "cannot determine... pass --test-cmd". When changed tests mix `.py` and JS test files, return explicit mixed-runner error before command execution.
+- TDD: added 2 CLI tests in `test/cli.test.ts` (`reports unsupported --test-cmd clearly`, `reports mixed Python/JS changed test files clearly`) — RED on old generic message, PASS after fix.
+- Changes: `src/check.ts` (specific error branches), `test/cli.test.ts`, rebuilt `dist/cli.js`, updated `CHANGELOG.md`.
+- Verification: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (87 passed, 4 skipped).
+- Result: PASS
+- Commit: 12de2b7
+- Next: Round 27 — audit for small verifiable gap (action/docs/report/runner edge case), then TDD/verify/commit.
