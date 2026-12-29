@@ -82,13 +82,20 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       return { schemaVersion: 1, ...agg, reason: 'no test files changed', baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
 
-    const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
+    const testPaths = testFiles.map((f) => f.path);
+    const command = opts.testCmd ?? (await detectRunner(cwd, testPaths))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
-    if (!command || !runnerId) {
+    if (!command) {
+      const py = testPaths.filter((p) => p.toLowerCase().endsWith('.py'));
+      if (py.length > 0 && py.length < testPaths.length) {
+        return fail('mixed Python and JS changed test files are not supported; run them separately');
+      }
       return fail('cannot determine a supported test command (vitest, jest, pytest); pass --test-cmd');
     }
+    if (!runnerId) {
+      return fail(`unsupported test command "${command}" (supported: vitest, jest, pytest)`);
+    }
     const adapter = adapters[runnerId];
-    const testPaths = testFiles.map((f) => f.path);
 
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');

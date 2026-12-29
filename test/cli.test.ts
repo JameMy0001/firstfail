@@ -87,6 +87,40 @@ describe('CLI', () => {
     expect(catchBlock).not.toContain("process.argv.includes('--json')");
   });
 
+  it('reports unsupported --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'mocha', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'unsupported test command "mocha" (supported: vitest, jest, pytest)',
+    });
+  });
+
+  it('reports mixed Python/JS changed test files clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+      'tests/test_math.py': 'def test_add():\n    assert 1 + 1 == 2\n',
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('more', () => { expect(2+2).toBe(4); });\n",
+      'tests/test_math.py': 'def test_add():\n    assert 1 + 1 == 2\n\ndef test_more():\n    assert 2 + 2 == 4\n',
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'mixed Python and JS changed test files are not supported; run them separately',
+    });
+  });
+
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);
