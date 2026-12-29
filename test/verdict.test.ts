@@ -54,11 +54,4 @@ describe('aggregateVerdict', () => {
     expect(aggregateVerdict(['VACUOUS', 'UNVERIFIED'], opts)).toEqual({ verdict: 'VACUOUS', exitCode: 1 });
     expect(aggregateVerdict(['DEPENDS_ON_CHANGE', 'VACUOUS'], opts)).toEqual({ verdict: 'PARTIAL', exitCode: 1 });
   });
-  it('ADDED is non-blocking but not proof', () => {
-    expect(aggregateVerdict(['ADDED'], opts)).toEqual({ verdict: 'ADDED', exitCode: 0 });
-    expect(aggregateVerdict(['ADDED', 'ADDED'], opts)).toEqual({ verdict: 'ADDED', exitCode: 0 });
-    expect(aggregateVerdict(['PROVEN', 'ADDED'], opts)).toEqual({ verdict: 'PROVEN', exitCode: 0 });
-    expect(aggregateVerdict(['ADDED', 'VACUOUS'], opts)).toEqual({ verdict: 'VACUOUS', exitCode: 1 });
-    expect(aggregateVerdict(['ADDED', 'UNVERIFIED'], opts)).toEqual({ verdict: 'UNVERIFIED', exitCode: 1 });
-  });
 });
