@@ -12,6 +12,7 @@
     "reason",
     "baseSha",
     "headSha",
+    "changedCaseCount",
     "cases"
   ],
   "properties": {
@@ -49,6 +50,11 @@
     },
     "headSha": {
       "type": "string"
+    },
+    "changedCaseCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of changed test cases evaluated."
     },
     "cases": {
       "type": "array",

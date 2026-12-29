@@ -4886,7 +4886,7 @@ function runTests(opts) {
 
 // src/check.ts
 function errorResult(reason, baseSha, headSha) {
-  return { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, cases: [] };
+  return { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
 function resolveOutcome(report, file, name, side) {
   const fileError = report.fileErrors.find((e) => e.file === file);
@@ -4925,7 +4925,7 @@ async function runCheck(opts) {
     const support = relevant.filter((f) => isTestSupportFile(f.path));
     if (testFiles.length === 0) {
       const agg = aggregateVerdict([], { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, cases: [] };
+      return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
     const command = opts.testCmd ?? (await detectRunner(cwd, testFiles.map((f) => f.path)))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
@@ -4987,6 +4987,7 @@ async function runCheck(opts) {
           reason: `head test suite failed to load: ${headFileError.file}: ${headFileError.message}`,
           baseSha,
           headSha,
+          changedCaseCount: 0,
           cases: []
         };
       }
@@ -5010,7 +5011,7 @@ async function runCheck(opts) {
         return { ...seed, base, head, status };
       });
       const agg = aggregateVerdict(cases.map((c) => c.status), { allowImport, ifNoTests });
-      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, cases };
+      return { schemaVersion: 1, ...agg, reason: reasonFor(cases), baseSha, headSha, changedCaseCount: cases.length, cases };
     } finally {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -5091,7 +5092,7 @@ function argError(message, format) {
   console.error(message);
   console.error(USAGE);
   if (format === "json") {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
@@ -5181,7 +5182,7 @@ main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   console.error(message);
   if (process.argv.includes("--json")) {
-    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", cases: [], version: VERSION };
+    const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }
   process.exitCode = 2;
