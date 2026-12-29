@@ -79,6 +79,13 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
   });
 
+  it('uses wantsJson in crash handler so --format json emits JSON on unexpected errors', () => {
+    const src = readFileSync(join(projectRoot, 'src', 'cli.ts'), 'utf8');
+    const catchBlock = src.slice(src.indexOf('main().catch'));
+    expect(catchBlock).toContain('wantsJson(process.argv)');
+    expect(catchBlock).not.toContain("process.argv.includes('--json')");
+  });
+
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);

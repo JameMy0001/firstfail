@@ -5182,7 +5182,7 @@ async function main() {
 main().catch((e) => {
   const message = e instanceof Error ? e.message : String(e);
   console.error(message);
-  if (process.argv.includes("--json")) {
+  if (wantsJson(process.argv)) {
     const result = { schemaVersion: 1, verdict: "ERROR", exitCode: 2, reason: message, baseSha: "", headSha: "", changedCaseCount: 0, cases: [], version: VERSION };
     console.log(JSON.stringify(result));
   }

@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 - Trim `--base`, `--head`, `--test-cmd`, and `--cwd` values before use.
 - Emit JSON error output for parse errors when `--format json` is used (not only `--json`).
 - Omit usage text on stderr for JSON-mode CLI errors (JSON is still emitted on stdout).
+- Emit JSON error output on unexpected crashes when `--format json` is used (not only `--json`).
 - Show schema version in the action step summary.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 
