@@ -54,15 +54,18 @@ function reasonFor(cases: CaseVerdict[]): string {
 }
 
 export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
-  const cwd = opts.cwd;
+  const cwd = opts.cwd.trim() || opts.cwd;
+  const baseArg = opts.base?.trim() || undefined;
+  const headArg = opts.head?.trim() || undefined;
+  const testCmdArg = opts.testCmd?.trim() || undefined;
   const allowImport = opts.allowImport ?? false;
   const ifNoTests = opts.ifNoTests ?? 'fail';
 
   let baseSha: string;
   let headSha: string;
   try {
-    const base = opts.base ?? (await defaultBase(cwd));
-    const range = await resolveRange(cwd, base, opts.head ?? 'HEAD');
+    const base = baseArg ?? (await defaultBase(cwd));
+    const range = await resolveRange(cwd, base, headArg ?? 'HEAD');
     baseSha = range.baseSha;
     headSha = range.headSha;
   } catch (e) {
@@ -83,7 +86,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     }
 
     const testPaths = testFiles.map((f) => f.path);
-    const command = opts.testCmd ?? (await detectRunner(cwd, testPaths))?.command;
+    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
     if (!command) {
       const py = testPaths.filter((p) => p.toLowerCase().endsWith('.py'));

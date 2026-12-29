@@ -4906,14 +4906,17 @@ function reasonFor(cases) {
   return `${cases.length} changed test(s): ${parts.join(", ")}`;
 }
 async function runCheck(opts) {
-  const cwd = opts.cwd;
+  const cwd = opts.cwd.trim() || opts.cwd;
+  const baseArg = opts.base?.trim() || void 0;
+  const headArg = opts.head?.trim() || void 0;
+  const testCmdArg = opts.testCmd?.trim() || void 0;
   const allowImport = opts.allowImport ?? false;
   const ifNoTests = opts.ifNoTests ?? "fail";
   let baseSha;
   let headSha;
   try {
-    const base = opts.base ?? await defaultBase(cwd);
-    const range = await resolveRange(cwd, base, opts.head ?? "HEAD");
+    const base = baseArg ?? await defaultBase(cwd);
+    const range = await resolveRange(cwd, base, headArg ?? "HEAD");
     baseSha = range.baseSha;
     headSha = range.headSha;
   } catch (e) {
@@ -4930,7 +4933,7 @@ async function runCheck(opts) {
       return { schemaVersion: 1, ...agg, reason: "no test files changed", baseSha, headSha, changedCaseCount: 0, cases: [] };
     }
     const testPaths = testFiles.map((f) => f.path);
-    const command = opts.testCmd ?? (await detectRunner(cwd, testPaths))?.command;
+    const command = testCmdArg ?? (await detectRunner(cwd, testPaths))?.command;
     const runnerId = command ? runnerFromCommand(command) : null;
     if (!command) {
       const py = testPaths.filter((p) => p.toLowerCase().endsWith(".py"));

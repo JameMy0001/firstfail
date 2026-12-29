@@ -28,6 +28,13 @@ function fixture(
 const opts = (cwd: string) => ({ cwd, base: 'main~1', head: 'HEAD', testCmd, timeoutMs: 60000 });
 
 describe('runCheck integration (vitest)', () => {
+  it('trims base and head option values', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const res = await runCheck({ ...opts(dir), base: ' main~1 ', head: ' HEAD ' });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
+
   it('PROVEN when a changed test fails on base and passes on head', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck(opts(dir));

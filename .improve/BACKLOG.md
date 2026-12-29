@@ -45,3 +45,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B35 (r28, action/robustness): default changed-count output to 0 when result JSON is missing/has no count.
 - [x] B36 (r29, action/DX): PR comment heading includes verdict (matches step summary).
 - [x] B37 (r30, docs/contract): document explicit --format precedence over --json (help/README/test).
+- [x] B38 (r31, api/robustness): trim cwd/base/head/testCmd in runCheck API (not only CLI).
