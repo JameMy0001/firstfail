@@ -23,7 +23,9 @@ export function formatGithub(result: VerdictResult): string {
   const lines: string[] = [formatText(result)];
   for (const c of result.cases) {
     if (c.status === 'PROVEN') continue;
-    const level = c.status === 'BROKEN' || c.status === 'UNVERIFIED' ? 'error' : 'warning';
+    const level = (c.status === 'BROKEN' || c.status === 'UNVERIFIED' || c.status === 'ERROR')
+      ? 'error'
+      : (c.status === 'ADDED' ? 'notice' : 'warning');
     const msg = `${c.status}: ${c.name} (base: ${c.base}, head: ${c.head})`;
     lines.push(`::${level} file=${escapeAnnotationProp(c.file)}::${escapeAnnotation(msg)}`);
   }

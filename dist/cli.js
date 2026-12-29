@@ -4777,10 +4777,14 @@ function aggregateVerdict(statuses, opts) {
   if (statuses.includes("ERROR")) return { verdict: "ERROR", exitCode: 2 };
   const effective = opts.allowImport ? statuses.map((s) => s === "DEPENDS_ON_CHANGE" ? "PROVEN" : s) : statuses;
   if (effective.every((s) => s === "PROVEN")) return { verdict: "PROVEN", exitCode: 0 };
+  if (effective.every((s) => s === "ADDED")) return { verdict: "ADDED", exitCode: 0 };
+  if (effective.every((s) => s === "PROVEN" || s === "ADDED")) return { verdict: "PROVEN", exitCode: 0 };
   if (effective.includes("PROVEN")) return { verdict: "PARTIAL", exitCode: 1 };
   if (effective.every((s) => s === "DEPENDS_ON_CHANGE")) return { verdict: "DEPENDS_ON_CHANGE", exitCode: 1 };
-  if (effective.every((s) => s === "VACUOUS" || s === "UNVERIFIED")) {
-    return effective.includes("VACUOUS") ? { verdict: "VACUOUS", exitCode: 1 } : { verdict: "UNVERIFIED", exitCode: 1 };
+  if (effective.every((s) => s === "VACUOUS" || s === "UNVERIFIED" || s === "ADDED")) {
+    if (effective.includes("VACUOUS")) return { verdict: "VACUOUS", exitCode: 1 };
+    if (effective.includes("UNVERIFIED")) return { verdict: "UNVERIFIED", exitCode: 1 };
+    return { verdict: "ADDED", exitCode: 0 };
   }
   return { verdict: "PARTIAL", exitCode: 1 };
 }
@@ -4999,6 +5003,7 @@ async function runCheck(opts) {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, "base");
         const head = resolveOutcome(headRun.report, seed.file, seed.name, "head");
         let status = classifyCase(base, head);
+        if (base === "MISSING" && head === "PASS") status = "ADDED";
         if (allowImport && status === "DEPENDS_ON_CHANGE") status = "PROVEN";
         return { ...seed, base, head, status };
       });
@@ -5037,7 +5042,7 @@ function formatGithub(result) {
   const lines = [formatText(result)];
   for (const c of result.cases) {
     if (c.status === "PROVEN") continue;
-    const level = c.status === "BROKEN" || c.status === "UNVERIFIED" ? "error" : "warning";
+    const level = c.status === "BROKEN" || c.status === "UNVERIFIED" || c.status === "ERROR" ? "error" : c.status === "ADDED" ? "notice" : "warning";
     const msg = `${c.status}: ${c.name} (base: ${c.base}, head: ${c.head})`;
     lines.push(`::${level} file=${escapeAnnotationProp(c.file)}::${escapeAnnotation(msg)}`);
   }

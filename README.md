@@ -70,11 +70,12 @@ Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`,
 | Verdict | Meaning | Exit |
 |---|---|---|
 | `PROVEN` | Every changed test case that ran proves the change | 0 |
-| `PARTIAL` | Some changed test cases prove the change, some do not (vacuous, skipped, or only import-dependent) | 1 |
+| `PARTIAL` | Some changed test cases prove the change, some do not (vacuous, skipped, added-without-proof, or only import-dependent) | 1 |
 | `DEPENDS_ON_CHANGE` | Every changed test case is only import-dependent | 1 (0 with `--allow-import`) |
 | `VACUOUS` | Changed tests pass on the old code too; nothing is proven | 1 |
 | `BROKEN` | A changed test fails or fails to load on the head commit | 1 |
 | `UNVERIFIED` | Changed tests exist but none of them actually ran on head | 1 |
+| `ADDED` | Changed test cases are new (missing on base) and pass on head; not provable against base | 0 |
 | `NO_TESTS` | No test file or test case changed in the diff | per `--if-no-tests` (default 1) |
 | `ERROR` | Cannot decide because of tooling or environment | 2 |
 
@@ -86,6 +87,7 @@ Per changed test case:
 | `DEPENDS_ON_CHANGE` | load/import/hook failure (`LOAD_ERROR`) | `PASS` |
 | `VACUOUS` | `PASS` | `PASS` |
 | `BROKEN` | anything | `RED` or `LOAD_ERROR` |
+| `ADDED` | missing (did not exist on base) | `PASS` |
 | `UNVERIFIED` | anything | `SKIP` or missing |
 | `ERROR` | `INFRA_ERROR` | `INFRA_ERROR` |
 
