@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 0.2.0 - 2026-12-30
 
 - Added mocha runner support: auto-detection from `package.json` and `--test-cmd`, JSON reporter parsing, hook-failure classification as `LOAD_ERROR`, and load-error fallback when mocha aborts without a report.
 - Added monorepo package detection: each changed JS/TS test file runs with the runner and working directory from its nearest workspace `package.json` (walking up to the root), one runner process per package, with package-level `node_modules` linked into worktrees.
@@ -10,7 +10,6 @@ All notable changes to this project are documented here.
 - Added real-world README examples: pytest bugfix PR, monorepo PR with two runners, JSON verdict gating in scripts, and consuming action outputs.
 - Document JSON-mode stderr/stdout behavior in README.
 - Reject mixed Python/JS changed test file sets during runner detection (return no runner instead of mis-detecting).
-
 - Include `changedCaseCount` in JSON output and schema (and keep action `changed-count` output populated).
 - Document `changedCaseCount` in README JSON flag description and example.
 - Fix action step summary to show `changed-count` correctly.
@@ -34,7 +33,6 @@ All notable changes to this project are documented here.
 - Show schema version in the action step summary.
 - Document `github-actions` format alias in README.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
-
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
 - Added machine-readable JSON Schema (`schema/firstfail.schema.json`).
 - Exposed action outputs: `version`, `reason`, `schema-version`, `changed-count`, `base-sha`, `head-sha`. (#17, #19, #20, #21)
