@@ -36,6 +36,6 @@
 - TDD: Added CLI test `accepts --format case-insensitively` (JSON uppercase) which failed on old CLI, passed after normalization.
 - Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (70 passed, 4 skipped).
 - Result: PASS
-- Commit: (this commit)
+- Commit: 2b5f64b
 - Notes: PROVEN-friendly (modified/added test + src change in same PR; test fails on base build).
 - Next: B3 docs JSON output example / B9 schema mention.
