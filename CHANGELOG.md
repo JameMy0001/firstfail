@@ -3,6 +3,8 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+
+- Fix action step summary to show `changed-count` correctly.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)

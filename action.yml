@@ -121,7 +121,7 @@ runs:
           echo "- Version: ${version:-unknown}"
           echo "- Base: ${baseSha:-unknown}"
           echo "- Head: ${headSha:-unknown}"
-          echo "- Changed tests: ${count:-0}"
+          echo "- Changed tests: ${changedCount:-0}"
           echo
           echo '````'
           cat "$OUT/report.txt"
