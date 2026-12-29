@@ -206,6 +206,6 @@
 
 ## Round 22 (PASS)
 - งาน: schema v1 hardening — เพิ่ม TDD contract test ให้ top-level และ case item ห้าม field เกิน (`additionalProperties: false`) แล้วอัปเดต `schema/firstfail.schema.json` ให้สอดคล้อง
-- ผล: PASS (build/typecheck/test 82 passed, 4 skipped)
-- commit: (pending)
+- ผล: PASS (build/typecheck/test 83 passed, 4 skipped)
+- commit: 301ec22
 - ถัดไป: รอบ 23 audit ต่อ (ดู action/report/docs contract drift เล็กๆ ที่ verify ได้)
