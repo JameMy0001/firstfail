@@ -68,10 +68,13 @@ describe('CLI', () => {
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);
-    expect(JSON.parse(bad.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive number of milliseconds' });
+    expect(JSON.parse(bad.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
     const zero = run(projectRoot, ['check', '--timeout', '0', '--json']);
     expect(zero.status).toBe(2);
-    expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+    expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
+    const fractional = run(projectRoot, ['check', '--timeout', '1.5', '--json']);
+    expect(fractional.status).toBe(2);
+    expect(JSON.parse(fractional.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive integer number of milliseconds' });
   });
 
   it('includes schemaVersion in JSON error output', () => {

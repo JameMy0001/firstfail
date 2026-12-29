@@ -5134,8 +5134,8 @@ async function main() {
   let timeoutMs;
   if (values.timeout !== void 0) {
     timeoutMs = Number(values.timeout);
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError("--timeout must be a positive number of milliseconds", format);
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+      argError("--timeout must be a positive integer number of milliseconds", format);
       return;
     }
   }

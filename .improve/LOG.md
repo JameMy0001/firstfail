@@ -9,3 +9,13 @@
 - Commit: faff3bd
 - Notes: New test should be PROVEN on dogfood when PR'd (base lacks schema file; head test expects it). Avoid adding tests that already pass on base (VACUOUS).
 - Next: pick B6/B8/B10 class (DX/bug/docs) per scoring; consider action summary includes base/head sha.
+
+## Round 2
+- Work: Reject non-integer `--timeout` values (e.g. `1.5`) as argument error.
+- Why: Float milliseconds are nonsensical and were previously accepted, leading to confusing runtime timeout behavior.
+- TDD: Updated existing timeout test in `test/cli.test.ts` to expect integer validation and include `1.5` case; test failed on old CLI (old message / accepted float), then passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (69 passed, 4 skipped).
+- Result: PASS
+- Commit: (this commit)
+- Notes: PROVEN-friendly because modified CLI test builds src/cli.ts from worktree; base src rejects only non-positive/non-finite, head rejects non-integer.
+- Next: action summary DX (B11) or README JSON example (B3/B9).

@@ -15,7 +15,7 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B5 | Add smoke test script for real CLI JSON schema fields on sample repo | test | 3 | 2 | 1 | 3 | careful dogfood VACUOUS |
 | B6 | Improve action step summary to include base/head sha | DX | 2 | 1 | 1 | 2 | action-only; safe |
 | B7 | Keep `.improve/` tracked as persistent memory (no .gitignore) | DX | 1 | 1 | 1 | 0 | intentional |
-| B8 | Validate `--timeout` accepts integer only? (currently Number allows floats) | bug/DX | 2 | 1 | 1 | 2 | needs PROVEN test; check current behavior |
+| B8 | Validate `--timeout` accepts integer only? (currently Number allows floats) | bug/DX | 2 | 1 | 1 | 2 | DONE round 2 |
 | B9 | Add JSON output example file under docs/ | docs | 2 | 1 | 1 | 2 |  |
 | B10 | Consider including `schema` in npm package files | packaging | 2 | 1 | 1 | 2 | DONE round 1 |
 | B11 | Add action summary lines for version/schema/base/head | DX | 2 | 1 | 1 | 2 | action-only |

@@ -103,8 +103,8 @@ async function main(): Promise<void> {
   let timeoutMs: number | undefined;
   if (values.timeout !== undefined) {
     timeoutMs = Number(values.timeout);
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      argError('--timeout must be a positive number of milliseconds', format);
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+      argError('--timeout must be a positive integer number of milliseconds', format);
       return;
     }
   }
