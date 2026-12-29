@@ -52,7 +52,7 @@ npx firstfail check --base origin/main
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
 | `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
-| `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations; `json` prints machine-readable JSON to stdout |
+| `--format <text\|json\|github>` | `text` | Output format. `github` adds workflow annotations (alias: `github-actions`); `json` prints machine-readable JSON to stdout |
 | `--json` | off | Alias for `--format json` (JSON includes `schemaVersion`, `version`, and `changedCaseCount`) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |

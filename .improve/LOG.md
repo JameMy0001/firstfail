@@ -169,3 +169,12 @@
 - Commit: 4d8d778
 - Notes: PROVEN-friendly on dogfood (new test reads src/cli.ts from worktree; base src still uses process.argv.includes('--json') in catch).
 - Next: Round 18 - small DX/docs/action or report improvement; pick next verifiable item.
+
+## Round 18
+- Type: docs/consistency
+- Problem: README --format table documented github/json but omitted github-actions alias that CLI help/USAGE already supports.
+- Plan: Add alias mention in README flag table; verify build/typecheck/tests.
+- Files: README.md, CHANGELOG.md, .improve/BACKLOG.md, .improve/LOG.md
+- Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (80 passed, 4 skipped)
+- Result: PASS
+- Commit: (this round)
