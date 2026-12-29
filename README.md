@@ -62,6 +62,8 @@ Requirements: git, Node.js ≥ 20, and your test runner already installed in the
 
 Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`, or `DEPENDS_ON_CHANGE` with `--allow-import`); `1` for the other non-passing verdicts; `2` for `ERROR`.
 
+JSON output schema (v1): [`schema/firstfail.schema.json`](schema/firstfail.schema.json).
+
 ## Supported runners
 
 | Runner | Example `--test-cmd` | Structured report |

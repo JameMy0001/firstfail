@@ -5,9 +5,10 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
+- Added machine-readable JSON Schema (`schema/firstfail.schema.json`).
 - Exposed action outputs: `version`, `reason`, `schema-version`, `changed-count`, `base-sha`, `head-sha`. (#17, #19, #20, #21)
 - Added community docs: Code of Conduct, PR template, contributing guide, FAQ. (#12, #15, #16)
-- Added CODEOWNERS.
+- Added CODEOWNERS and Dependabot config.
 
 ## 0.1.3 - 2026-12-29
 
