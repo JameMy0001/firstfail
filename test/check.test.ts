@@ -35,6 +35,13 @@ describe('runCheck integration (vitest)', () => {
     expect(res.exitCode).toBe(0);
   }, 90000);
 
+  it('trims cwd option value', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const res = await runCheck({ ...opts(dir), cwd: `  ${dir}  ` });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
+
   it('rejects invalid timeoutMs in API', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     for (const timeoutMs of [Number.NaN, 0, -1, 1.5]) {
