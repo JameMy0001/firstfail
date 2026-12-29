@@ -49,3 +49,13 @@
 - Commit: 2fae773
 - Reflection (rounds 1-5): Project improved in contract/DX without touching verdict semantics. Added schema artifact+contract test (PROVEN-friendly), tightened timeout validation, improved action summary, normalized --format, added JSON example. No regressions; CI-safe patterns respected (avoid VACUOUS tests). Direction is good: small safe increments.
 - Next: B5 smoke script/test strategy, B12 small report edge case, or check CLI error/help consistency.
+
+## Round 6
+- Work: Accept `--if-no-tests` case-insensitively (`PASS`/`FAIL`).
+- Why: Consistent CLI ergonomics with --format normalization.
+- TDD: Added CLI test `accepts --if-no-tests case-insensitively`; failed on old CLI, passed after normalization.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (71 passed, 4 skipped).
+- Result: PASS
+- Commit: (this commit)
+- Notes: PROVEN-friendly.
+- Next: B5 smoke/example JSON doc, or B12 report edge case.

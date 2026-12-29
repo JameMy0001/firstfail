@@ -5127,11 +5127,12 @@ async function main() {
     argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, format);
     return;
   }
-  const ifNoTests = values["if-no-tests"];
-  if (ifNoTests !== "pass" && ifNoTests !== "fail") {
+  const ifNoTestsRaw = (values["if-no-tests"] ?? "fail").toLowerCase();
+  if (ifNoTestsRaw !== "pass" && ifNoTestsRaw !== "fail") {
     argError('--if-no-tests must be "pass" or "fail"', format);
     return;
   }
+  const ifNoTests = ifNoTestsRaw;
   let timeoutMs;
   if (values.timeout !== void 0) {
     timeoutMs = Number(values.timeout);

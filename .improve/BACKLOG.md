@@ -20,3 +20,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B10 | Consider including `schema` in npm package files | packaging | 2 | 1 | 1 | 2 | DONE round 1 |
 | B11 | Add action summary lines for version/schema/base/head | DX | 2 | 1 | 1 | 2 | DONE round 3 |
 | B12 | `formatGithub`/report: include reason when no cases and status context? | DX | 1 | 1 | 1 | 0 | already mostly there |
+| B13 | `--if-no-tests` case-insensitive | DX | 2 | 1 | 1 | 2 | DONE round 6 |
