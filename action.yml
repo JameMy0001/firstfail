@@ -151,6 +151,7 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: |
         OUT="$RUNNER_TEMP/firstfail"
+        test -f "$OUT/comment.md" || exit 0
         gh pr comment "$PR_NUMBER" --edit-last --body-file "$OUT/comment.md" \
           || gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
     - if: ${{ steps.run.outputs.exit-code != '0' }}

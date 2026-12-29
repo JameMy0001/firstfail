@@ -35,4 +35,9 @@ describe('action.yml', () => {
     expect(commentBlock).toContain('Head: ${headSha:-unknown}');
     expect(commentBlock).toContain('Changed tests: ${changedCount:-0}');
   });
+
+  it('guards PR comment posting when comment file is missing', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('test -f "$OUT/comment.md"');
+  });
 });

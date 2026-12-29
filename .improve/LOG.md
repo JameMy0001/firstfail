@@ -215,3 +215,12 @@
 - Result: PASS (build PASS, typecheck PASS, npm test PASS: 84 passed, 4 skipped)
 - Commit: c0998b0
 - Next: Round 24 — audit for small verifiable DX/contract improvement and continue loop.
+
+## Round 24
+- Work: Guard action PR comment posting when generated comment file is missing (robustness/DX consistency with report-file tolerance).
+- TDD: added `test/action.test.ts` case "guards PR comment posting when comment file is missing" asserting `test -f "$OUT/comment.md"` exists; RED before fix, PASS after.
+- Changes: `action.yml` comment-post step now exits 0 early when `$OUT/comment.md` is absent before calling `gh pr comment`. Updated CHANGELOG.
+- Verification: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (85 passed, 4 skipped).
+- Result: PASS
+- Commit: <pending>
+- Next: Round 25 (reflection round) — pick a small verifiable improvement and record reflection for rounds 21-25.
