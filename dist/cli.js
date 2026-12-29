@@ -5116,7 +5116,7 @@ async function main() {
     console.log(VERSION);
     return;
   }
-  const formatRaw = (values.format ?? (values.json ? "json" : "text")).toLowerCase();
+  const formatRaw = (values.format ?? (values.json ? "json" : "text")).trim().toLowerCase();
   const normalizedFormat = formatRaw === "github-actions" ? "github" : formatRaw;
   if (normalizedFormat !== "text" && normalizedFormat !== "json" && normalizedFormat !== "github") {
     argError('--format must be "text", "json", or "github"', jsonRequested ? "json" : "text");
@@ -5127,7 +5127,7 @@ async function main() {
     argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, format);
     return;
   }
-  const ifNoTestsRaw = (values["if-no-tests"] ?? "fail").toLowerCase();
+  const ifNoTestsRaw = (values["if-no-tests"] ?? "fail").trim().toLowerCase();
   if (ifNoTestsRaw !== "pass" && ifNoTestsRaw !== "fail") {
     argError('--if-no-tests must be "pass" or "fail"', format);
     return;
