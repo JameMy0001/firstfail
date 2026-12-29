@@ -99,3 +99,14 @@
 - Commit: bcf707f
 - Notes: Action-only robustness fix; no verdict logic changed.
 - Next: small report/DX edge case (B12/B5 carefully) or schema/help discoverability (B2).
+
+## Round 11
+- Work: Trim `--base`, `--head`, `--test-cmd`, and `--cwd` CLI values before use.
+- Why: Whitespace-padded refs/commands caused confusing failures; trimming matches existing --format/--if-no-tests ergonomics.
+- TDD: Added CLI test `trims --base and --head values`; failed on old CLI (exit 2), passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (75 passed, 4 skipped).
+- Result: PASS
+- Commit: 0f9adb7
+- Notes: No verdict logic changed; only input normalization.
+- Reflection (rounds 6-10): Improvements were small CLI/action DX+robustness fixes, all TDD, no verdict-semantics drift. Action tests are string-based but stable. Good to keep mixing code+tests+docs. Next: consider safe core-edge DX (report/check messages) or B5 smoke test designed as PROVEN.
+- Next: B5/B2 small safe improvement.
