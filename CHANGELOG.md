@@ -17,6 +17,7 @@ All notable changes to this project are documented here.
 - Emit JSON error output on unexpected crashes when `--format json` is used (not only `--json`).
 - Suppress plain stderr message for JSON-mode CLI errors/crashes (JSON is emitted on stdout only).
 - Reject invalid `timeoutMs` in `runCheck` API (positive integer milliseconds), matching CLI validation.
+- Normalize and validate `ifNoTests` in `runCheck` API (case/whitespace accepted; invalid values rejected), matching CLI.
 - Report clearer errors for unsupported `--test-cmd` and mixed Python/JS changed test files.
 - Use last `--format` value when deciding JSON mode for parse/crash errors (explicit `--format` takes precedence over `--json`).
 - Guard PR comment posting when the generated comment file is missing.

@@ -47,3 +47,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B37 (r30, docs/contract): document explicit --format precedence over --json (help/README/test).
 - [x] B38 (r31, api/robustness): trim cwd/base/head/testCmd in runCheck API (not only CLI).
 - [x] B39 (r32, api/robustness): validate timeoutMs in runCheck API (reject NaN/0/negative/float) with clear ERROR, matching CLI.
+- [x] B40 (r33, api/robustness): normalize+validate ifNoTests in runCheck API (case/whitespace accepted; invalid rejected), matching CLI.

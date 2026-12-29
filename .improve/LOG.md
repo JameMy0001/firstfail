@@ -293,3 +293,13 @@
 - Result: PASS
 - Commit: b39e158
 - Next: round 33 (audit next small verifiable bug/DX gap; keep TDD where code changes).
+
+## Round 33
+- Type: bugfix/robustness (API contract)
+- Problem: `runCheck` accepted `ifNoTests` values without normalization/validation (CLI normalizes case/whitespace and rejects invalid). Runtime/API callers passing `'PASS'`/`' pass '` got NO_TESTS exit 1 (treated as fail) and invalid values fell through silently.
+- TDD: added `test/check.test.ts` case `normalizes ifNoTests case/whitespace in API and rejects invalid values` (`PASS`/` pass ` => NO_TESTS exit 0; `maybe` => ERROR exit 2 reason contains `if-no-tests`). RED before fix (PASS returned exitCode 1), PASS after fix.
+- Fix: `src/check.ts` trims+lowercases `opts.ifNoTests` (default fail), rejects non-pass/fail with clear ERROR, then uses normalized value.
+- Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (92 passed, 4 skipped; 9 files).
+- Result: PASS
+- Commit: <pending>
+- Next: round 34 (audit next small verifiable bug/DX gap; keep TDD where code changes).

@@ -59,7 +59,11 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
   const headArg = opts.head?.trim() || undefined;
   const testCmdArg = opts.testCmd?.trim() || undefined;
   const allowImport = opts.allowImport ?? false;
-  const ifNoTests = opts.ifNoTests ?? 'fail';
+  const ifNoTestsRaw = (opts.ifNoTests ?? 'fail').trim().toLowerCase();
+  if (ifNoTestsRaw !== 'pass' && ifNoTestsRaw !== 'fail') {
+    return errorResult('--if-no-tests must be "pass" or "fail"', '', '');
+  }
+  const ifNoTests = ifNoTestsRaw as 'pass' | 'fail';
   if (opts.timeoutMs !== undefined && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
     return errorResult('--timeout must be a positive integer number of milliseconds', '', '');
   }

@@ -119,6 +119,16 @@ describe('runCheck integration (vitest)', () => {
     expect(await runCheck({ ...opts(dir), ifNoTests: 'pass' })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
   }, 90000);
 
+  it('normalizes ifNoTests case/whitespace in API and rejects invalid values', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
+    expect(await runCheck({ ...opts(dir), ifNoTests: 'PASS' as any })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+    expect(await runCheck({ ...opts(dir), ifNoTests: ' pass ' as any })).toMatchObject({ verdict: 'NO_TESTS', exitCode: 0 });
+    const bad = await runCheck({ ...opts(dir), ifNoTests: 'maybe' as any });
+    expect(bad.verdict).toBe('ERROR');
+    expect(bad.exitCode).toBe(2);
+    expect(bad.reason).toContain('if-no-tests');
+  }, 90000);
+
   it('UNVERIFIED when every changed test is skipped on head', async () => {
     const skipped = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit.skip('discounts', () => { expect(total(2)).toBe(180); });\n";
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': skipped });

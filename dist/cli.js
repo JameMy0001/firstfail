@@ -4911,7 +4911,11 @@ async function runCheck(opts) {
   const headArg = opts.head?.trim() || void 0;
   const testCmdArg = opts.testCmd?.trim() || void 0;
   const allowImport = opts.allowImport ?? false;
-  const ifNoTests = opts.ifNoTests ?? "fail";
+  const ifNoTestsRaw = (opts.ifNoTests ?? "fail").trim().toLowerCase();
+  if (ifNoTestsRaw !== "pass" && ifNoTestsRaw !== "fail") {
+    return errorResult('--if-no-tests must be "pass" or "fail"', "", "");
+  }
+  const ifNoTests = ifNoTestsRaw;
   if (opts.timeoutMs !== void 0 && (!Number.isFinite(opts.timeoutMs) || !Number.isInteger(opts.timeoutMs) || opts.timeoutMs <= 0)) {
     return errorResult("--timeout must be a positive integer number of milliseconds", "", "");
   }
