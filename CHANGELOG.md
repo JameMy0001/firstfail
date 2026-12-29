@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+## 0.1.3 - 2026-12-29
+
+- Added `ADDED` verdict/status for a changed test case that is missing on base but passes on head (non-blocking, not proof). (#8)
+- Bumped dogfood workflow to `JameMy0001/firstfail@v0.1.3`. (#10)
+
+## 0.1.2 - 2026-12-28
+
+- Added `--timeout <ms>` (default 300000) for per test-run timeout. (#3)
+- Added `--format text|json|github` (`--json` remains an alias); JSON output includes `version`. (#6)
+- Added GitHub Actions annotations and log output from the action/CLI. (#6)
+- Hardened action base-ref fallback for non-PR events. (#3)
+- Docs/templates: README refresh, CONTRIBUTING, issue template config, SECURITY. (#6, #7)
+
+## 0.1.1 - 2026-12-28
+
+- Fell back to `origin/master` / `master` when main refs are missing. (#1)
+- Added dogfood workflow, release workflow with npm Trusted Publishing (OIDC provenance), demo, and issue templates. (#1, #2)
+- Bumped actions to v7 and set dogfood `if-no-tests: pass`. (#2)
+
+## 0.1.0 - 2026-12-27
+
+- Initial release: `firstfail check` for vitest, jest, and pytest with deterministic verdicts (`PROVEN`, `PARTIAL`, `DEPENDS_ON_CHANGE`, `VACUOUS`, `BROKEN`, `UNVERIFIED`, `NO_TESTS`, `ERROR`).
+- GitHub Action, README, CI, and npm package metadata.
