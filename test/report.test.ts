@@ -33,4 +33,14 @@ describe('formatText', () => {
     expect(props.exitCode.enum).toEqual([0, 1, 2]);
     expect((schema.required as string[])).toEqual(expect.arrayContaining(['schemaVersion', 'version', 'verdict', 'exitCode', 'reason', 'baseSha', 'headSha', 'cases']));
   });
+
+  it('requires changedCaseCount in JSON schema (v1)', () => {
+    const schemaPath = join(repoRoot, 'schema', 'firstfail.schema.json');
+    const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as Record<string, unknown>;
+    const props = schema.properties as Record<string, Record<string, unknown>>;
+    const required = schema.required as string[];
+    expect(required).toContain('changedCaseCount');
+    expect(props.changedCaseCount.type).toBe('integer');
+    expect(props.changedCaseCount.minimum).toBe(0);
+  });
 });
