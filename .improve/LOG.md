@@ -166,6 +166,6 @@
 - TDD: Added source-contract CLI test (`crash handler uses wantsJson...`) asserting catch block contains `wantsJson(process.argv)` and not `process.argv.includes('--json')`; failed before fix, passed after.
 - Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (80 passed, 4 skipped).
 - Result: PASS
-- Commit: (pending)
+- Commit: 4d8d778
 - Notes: PROVEN-friendly on dogfood (new test reads src/cli.ts from worktree; base src still uses process.argv.includes('--json') in catch).
-- Next: Round 18 - small DX/docs/action or report improvement; consider B6 already done? (action summary has base/head) check backlog.
+- Next: Round 18 - small DX/docs/action or report improvement; pick next verifiable item.
