@@ -155,8 +155,11 @@ describe('detect', () => {
     expect(await detectRunner(a, ['test/a.test.ts'])).toEqual({ runner: 'vitest', command: 'pnpm exec vitest run' });
     const b = tempDir({ 'package.json': JSON.stringify({ devDependencies: { jest: '^29.0.0' } }), 'yarn.lock': '' });
     expect(await detectRunner(b, ['test/a.test.ts'])).toEqual({ runner: 'jest', command: 'yarn jest' });
+    const bun = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }), 'bun.lockb': '' });
+    expect(await detectRunner(bun, ['test/a.test.ts'])).toEqual({ runner: 'vitest', command: 'bunx vitest run' });
     const c = tempDir({});
     expect(await detectRunner(c, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: 'python3 -m pytest' });
     expect(await detectRunner(c, ['src/cart.test.ts'])).toBeNull();
+    expect(await detectRunner(c, [])).toBeNull();
   });
 });

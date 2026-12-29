@@ -18,6 +18,7 @@ Options:
                            optionally prefixed with KEY=VALUE environment overrides
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
+  --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
   --json                   Print JSON to stdout (human report goes to stderr)
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
@@ -42,6 +43,7 @@ async function main(): Promise<void> {
     json?: boolean;
     'allow-import'?: boolean;
     'if-no-tests'?: string;
+    timeout?: string;
     cwd?: string;
     help?: boolean;
     version?: boolean;
@@ -57,6 +59,7 @@ async function main(): Promise<void> {
         json: { type: 'boolean', default: false },
         'allow-import': { type: 'boolean', default: false },
         'if-no-tests': { type: 'string', default: 'fail' },
+        timeout: { type: 'string' },
         cwd: { type: 'string', default: process.cwd() },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'V', default: false },
@@ -86,6 +89,14 @@ async function main(): Promise<void> {
     argError('--if-no-tests must be "pass" or "fail"', values.json === true);
     return;
   }
+  let timeoutMs: number | undefined;
+  if (values.timeout !== undefined) {
+    timeoutMs = Number(values.timeout);
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      argError('--timeout must be a positive number of milliseconds', values.json === true);
+      return;
+    }
+  }
 
   const result = await runCheck({
     cwd: values.cwd as string,
@@ -94,6 +105,7 @@ async function main(): Promise<void> {
     testCmd: values['test-cmd'],
     allowImport: values['allow-import'] as boolean,
     ifNoTests,
+    timeoutMs,
   });
   const text = formatText(result);
   if (values.json) {

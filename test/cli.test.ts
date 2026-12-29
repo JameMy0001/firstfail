@@ -65,6 +65,15 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
   });
 
+  it('rejects an invalid --timeout', () => {
+    const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
+    expect(bad.status).toBe(2);
+    expect(JSON.parse(bad.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, reason: '--timeout must be a positive number of milliseconds' });
+    const zero = run(projectRoot, ['check', '--timeout', '0', '--json']);
+    expect(zero.status).toBe(2);
+    expect(JSON.parse(zero.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+  });
+
   it('runs a check end to end, including KEY=VALUE prefixes in --test-cmd', () => {
     const dir = createRepo({
       'package.json': JSON.stringify({ type: 'module' }),

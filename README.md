@@ -3,6 +3,7 @@
 Prove the tests in your pull request actually test something.
 
 [![npm version](https://img.shields.io/npm/v/firstfail.svg)](https://www.npmjs.com/package/firstfail)
+[![CI](https://github.com/JameMy0001/firstfail/actions/workflows/ci.yml/badge.svg)](https://github.com/JameMy0001/firstfail/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ![firstfail demo](docs/demo.svg)
@@ -43,6 +44,7 @@ npx firstfail check --base origin/main
 | `--test-cmd <cmd>` | auto-detected | Runner-level command (e.g. `npx vitest run`); leading `KEY=VALUE` env prefixes are supported |
 | `--allow-import` | off | Treat base load/import errors as proof (`DEPENDS_ON_CHANGE` becomes `PROVEN`) |
 | `--if-no-tests pass\|fail` | `fail` | Exit code when no test files changed |
+| `--timeout <ms>` | `300000` | Per-run timeout for each test command (milliseconds) |
 | `--json` | off | Print machine-readable JSON to stdout (human report goes to stderr) |
 | `--cwd <dir>` | current directory | Repository directory |
 | `-h`, `--help` |  | Show usage |
@@ -104,12 +106,12 @@ jobs:
   firstfail:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
@@ -119,7 +121,7 @@ jobs:
           comment: true
 ```
 
-Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `comment`. Outputs: `verdict`, `exit-code`. The result is always written to the job summary.
+Action inputs: `base`, `test-cmd`, `allow-import`, `if-no-tests`, `timeout`, `comment`. Outputs: `verdict`, `exit-code`. The result is always written to the job summary.
 
 - Install your dependencies before the action step (`npm ci` above). firstfail never installs dependencies; it only symlinks existing `node_modules`, `.venv`, and `venv` directories into its temporary worktrees.
 - Trigger on `pull_request`. Never use `pull_request_target`: firstfail executes the PR's test code, and `pull_request_target` would run it with a writable token and access to secrets.
