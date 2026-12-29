@@ -59,3 +59,13 @@
 - Commit: a2b8df4
 - Notes: PROVEN-friendly.
 - Next: B5 smoke/example JSON doc, or B12 report edge case.
+
+## Round 7
+- Work: Trim `--format` and `--if-no-tests` option values before validation.
+- Why: Avoid surprising arg errors when values include surrounding whitespace (CLI DX).
+- TDD: Added CLI test `accepts --format and --if-no-tests values with surrounding whitespace`; failed on old CLI (exit 2), passed after fix.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (72 passed, 4 skipped).
+- Result: PASS
+- Commit: 2d115f3
+- Notes: PROVEN-friendly (new test + src change); no verdict logic changed.
+- Next: B12 report/github annotation small DX, or B2 schema doc/flag.

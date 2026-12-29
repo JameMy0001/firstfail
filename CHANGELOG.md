@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
 - Added machine-readable JSON Schema (`schema/firstfail.schema.json`).

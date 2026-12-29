@@ -21,3 +21,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 | B11 | Add action summary lines for version/schema/base/head | DX | 2 | 1 | 1 | 2 | DONE round 3 |
 | B12 | `formatGithub`/report: include reason when no cases and status context? | DX | 1 | 1 | 1 | 0 | already mostly there |
 | B13 | `--if-no-tests` case-insensitive | DX | 2 | 1 | 1 | 2 | DONE round 6 |
+| B14 | Trim whitespace for --format/--if-no-tests values | DX | 2 | 1 | 1 | 2 | DONE round 7 (2d115f3) |
