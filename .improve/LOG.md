@@ -291,5 +291,5 @@
 - Fix: `src/check.ts` validates `opts.timeoutMs` early (must be finite positive integer when provided) and returns `errorResult('--timeout must be a positive integer number of milliseconds', '', '')`.
 - Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (91 passed, 4 skipped; 9 files).
 - Result: PASS
-- Commit: <pending>
+- Commit: b39e158
 - Next: round 33 (audit next small verifiable bug/DX gap; keep TDD where code changes).
