@@ -29,6 +29,7 @@ describe('action.yml', () => {
     const commentStart = action.indexOf("<!-- firstfail -->");
     expect(commentStart).toBeGreaterThan(-1);
     const commentBlock = action.slice(commentStart);
+    expect(commentBlock).toContain('### firstfail: $verdict');
     expect(commentBlock).toContain('Version: ${version:-unknown}');
     expect(commentBlock).toContain('Schema version: ${schemaVersion:-unknown}');
     expect(commentBlock).toContain('Base: ${baseSha:-unknown}');

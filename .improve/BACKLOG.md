@@ -43,3 +43,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B33 (r26, DX/bug): clearer error for unsupported --test-cmd and mixed Python/JS changed test files.
 - [x] B34 (r27, cli/contract): wantsJson uses last --format (explicit --format precedence over --json) for parse/crash JSON mode.
 - [x] B35 (r28, action/robustness): default changed-count output to 0 when result JSON is missing/has no count.
+- [x] B36 (r29, action/DX): PR comment heading includes verdict (matches step summary).

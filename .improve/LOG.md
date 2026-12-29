@@ -258,3 +258,12 @@
 - Verify: build PASS; typecheck PASS; npm test PASS (89 passed, 4 skipped).
 - Result: PASS
 - Commit: 1ee1097
+
+## Round 29
+- Problem: PR comment heading was `### firstfail` (missing verdict) while step summary used `### firstfail: $verdict`; inconsistent with "same as step summary" intent.
+- TDD: Updated `test/action.test.ts` "includes metadata in PR comment body" to require `### firstfail: $verdict` in comment block. RED on old action.yml, PASS after fix.
+- Fix: `action.yml` comment body heading now uses `echo "### firstfail: $verdict"`.
+- Verify: build PASS; typecheck PASS; npm test PASS (89 passed, 4 skipped).
+- Result: PASS
+- Commit: <pending>
+- Next: Round 30 (reflection round) — small verifiable improvement + reflect rounds 26-30, then continue loop.

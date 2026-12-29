@@ -131,7 +131,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
         {
           echo '<!-- firstfail -->'
-          echo '### firstfail'
+          echo "### firstfail: $verdict"
           echo
           echo "- Version: ${version:-unknown}"
           echo "- Schema version: ${schemaVersion:-unknown}"
