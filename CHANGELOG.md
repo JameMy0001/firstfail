@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 - Fix action step summary to show `changed-count` correctly.
 - Make action report/log output tolerant of a missing report file.
 - Trim `--base`, `--head`, `--test-cmd`, and `--cwd` values before use.
+- Emit JSON error output for parse errors when `--format json` is used (not only `--json`).
 - Show schema version in the action step summary.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 

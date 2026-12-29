@@ -66,6 +66,12 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
   });
 
+  it('emits a JSON error object for parse errors when --format json is passed', () => {
+    const res = run(projectRoot, ['check', '--format', 'json', '--nope']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({ verdict: 'ERROR', exitCode: 2, schemaVersion: 1 });
+  });
+
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);

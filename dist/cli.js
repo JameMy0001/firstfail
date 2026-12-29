@@ -5072,6 +5072,21 @@ Options:
   --cwd <dir>              Repository directory (default: current directory)
   -h, --help               Show this help
   -V, --version            Show the version`;
+function wantsJson(argv) {
+  if (argv.includes("--json")) return true;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--format") {
+      const v = (argv[i + 1] ?? "").trim().toLowerCase();
+      if (v === "json") return true;
+    }
+    if (a.startsWith("--format=")) {
+      const v = a.slice("--format=".length).trim().toLowerCase();
+      if (v === "json") return true;
+    }
+  }
+  return false;
+}
 function argError(message, format) {
   console.error(message);
   console.error(USAGE);
@@ -5082,7 +5097,7 @@ function argError(message, format) {
   process.exitCode = 2;
 }
 async function main() {
-  const jsonRequested = process.argv.includes("--json");
+  const jsonRequested = wantsJson(process.argv);
   let values;
   let positionals;
   try {
