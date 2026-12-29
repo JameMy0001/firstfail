@@ -56,6 +56,6 @@
 - TDD: Added CLI test `accepts --if-no-tests case-insensitively`; failed on old CLI, passed after normalization.
 - Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (71 passed, 4 skipped).
 - Result: PASS
-- Commit: (this commit)
+- Commit: a2b8df4
 - Notes: PROVEN-friendly.
 - Next: B5 smoke/example JSON doc, or B12 report edge case.
