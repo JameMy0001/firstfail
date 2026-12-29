@@ -29,3 +29,13 @@
 - Commit: 3d5d411
 - Notes: Safe/docs-like action output change; no core logic touched.
 - Next: B3/B9 docs JSON example or small CLI DX (B4 case-insensitive format).
+
+## Round 4
+- Work: Accept `--format` values case-insensitively and alias `github-actions` -> `github`.
+- Why: CLI ergonomics; avoids surprising arg errors in CI scripts.
+- TDD: Added CLI test `accepts --format case-insensitively` (JSON uppercase) which failed on old CLI, passed after normalization.
+- Verify: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (70 passed, 4 skipped).
+- Result: PASS
+- Commit: (this commit)
+- Notes: PROVEN-friendly (modified/added test + src change in same PR; test fails on base build).
+- Next: B3 docs JSON output example / B9 schema mention.

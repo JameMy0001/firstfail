@@ -5116,12 +5116,13 @@ async function main() {
     console.log(VERSION);
     return;
   }
-  const formatRaw = values.format ?? (values.json ? "json" : "text");
-  if (formatRaw !== "text" && formatRaw !== "json" && formatRaw !== "github") {
+  const formatRaw = (values.format ?? (values.json ? "json" : "text")).toLowerCase();
+  const normalizedFormat = formatRaw === "github-actions" ? "github" : formatRaw;
+  if (normalizedFormat !== "text" && normalizedFormat !== "json" && normalizedFormat !== "github") {
     argError('--format must be "text", "json", or "github"', jsonRequested ? "json" : "text");
     return;
   }
-  const format = formatRaw;
+  const format = normalizedFormat;
   if (positionals[0] !== "check") {
     argError(positionals.length === 0 ? "missing command" : `unknown command: ${positionals[0]}`, format);
     return;
