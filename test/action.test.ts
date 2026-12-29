@@ -10,4 +10,12 @@ describe('action.yml', () => {
     expect(action).toContain('Changed tests: ${changedCount:-0}');
     expect(action).not.toContain('Changed tests: ${count:-0}');
   });
+
+  it('tolerates missing report file in summary/comment commands', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    const safe = 'cat "$OUT/report.txt" 2>/dev/null || true';
+    const bare = /(^|[^|])\s*cat "\$OUT\/report\.txt"\s*$/m;
+    expect(action.split(safe).length - 1).toBeGreaterThanOrEqual(2);
+    expect(action).not.toMatch(bare);
+  });
 });

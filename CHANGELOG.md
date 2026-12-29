@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Fix action step summary to show `changed-count` correctly.
+- Make action report/log output tolerant of a missing report file.
 - Accept `--format` / `--if-no-tests` values with surrounding whitespace.
 
 - Added `schemaVersion: 1` to JSON output (including CLI argument/error JSON). (#13, #14)
