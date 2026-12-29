@@ -3,6 +3,8 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+
+- Document JSON-mode stderr/stdout behavior in README.
 - Reject mixed Python/JS changed test file sets during runner detection (return no runner instead of mis-detecting).
 
 - Include `changedCaseCount` in JSON output and schema (and keep action `changed-count` output populated).

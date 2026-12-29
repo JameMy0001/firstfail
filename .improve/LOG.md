@@ -224,3 +224,12 @@
 - Result: PASS
 - Commit: c6139d4
 - Next: Round 25 (reflection round) — pick a small verifiable improvement and record reflection for rounds 21-25.
+
+## Round 25 — reflection (rounds 21-25)
+- Work type: docs (small verifiable) + reflection
+- Changes: documented in README that JSON-mode errors go to stdout with quiet stderr; updated CHANGELOG Unreleased.
+- Result: PASS
+- Verify: build PASS; typecheck PASS; npm test PASS (85 passed, 4 skipped)
+- Commit: <pending>
+- Reflection (rounds 21-25): improvements strengthened contract/robustness without touching verdict semantics. R21 hardened schema contract test for changedCaseCount; R22 enforced `additionalProperties:false` (TDD) to prevent silent schema drift; R23 fixed action PR comment to include same metadata as step summary (TDD, caught weak test first); R24 added missing comment-file guard (TDD). R25 clarified JSON stderr/stdout behavior in docs. Risks: action.yml tests remain string/structure-based (brittle but effective for YAML shell snippets); schema `additionalProperties:false` is stricter for consumers but matches intended contract. Dogfood-safe: no tests added that pass on base except docs-only round; code rounds used PROVEN-friendly/base-RED tests.
+- Next: Round 26 — audit for small verifiable code/docs gap (consider runner/report edge cases or CLI help/doc consistency), then TDD/verify/commit.
