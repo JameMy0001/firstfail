@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - Report clearer errors for unsupported `--test-cmd` and mixed Python/JS changed test files.
 - Use last `--format` value when deciding JSON mode for parse/crash errors (explicit `--format` takes precedence over `--json`).
 - Guard PR comment posting when the generated comment file is missing.
+- Default `changed-count` action output to `0` when result JSON is missing/has no count.
 - Include version/schema/base/head/changed-tests metadata in PR comment body (same as step summary).
 - Disallow unknown fields in JSON schema v1 (`additionalProperties: false`).
 - Show schema version in the action step summary.

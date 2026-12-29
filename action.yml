@@ -85,6 +85,7 @@ runs:
         changedCount=$(node -e "try{const v=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).changedCaseCount; console.log(v==null?'':String(v))}catch{console.log('')}" "$OUT/result.json")
         baseSha=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).baseSha||'')}catch{console.log('')}" "$OUT/result.json")
         headSha=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).headSha||'')}catch{console.log('')}" "$OUT/result.json")
+        changedCount=${changedCount:-0}
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"

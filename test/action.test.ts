@@ -40,4 +40,9 @@ describe('action.yml', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
     expect(action).toContain('test -f "$OUT/comment.md"');
   });
+
+  it('defaults changed-count output to 0 when result is missing', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain("changedCount=${changedCount:-0}");
+  });
 });

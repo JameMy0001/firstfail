@@ -250,3 +250,11 @@
 - ผล: PASS
 - commit: 1f9b0ce
 - ถัดไป: audit หา edge case/contract drift เล็กๆ ต่อ (เช่น action/CLI/docs) โดยยังคง TDD และไม่แตะ verdict semantics
+
+## Round 28
+- Problem: Action extracted `changedCount` from result JSON but left it empty when result JSON missing/unreadable; `changed-count` output could be empty while summary showed `0` fallback.
+- TDD: Added `test/action.test.ts` case "defaults changed-count output to 0 when result is missing" expecting `changedCount=${changedCount:-0}` in `action.yml`; RED before fix, PASS after.
+- Fix: `action.yml` normalizes `changedCount=${changedCount:-0}` after JSON extraction before writing outputs.
+- Verify: build PASS; typecheck PASS; npm test PASS (89 passed, 4 skipped).
+- Result: PASS
+- Commit: <pending>
