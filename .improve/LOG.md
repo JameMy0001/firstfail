@@ -242,3 +242,11 @@
 - Result: PASS
 - Commit: 12de2b7
 - Next: Round 27 — audit for small verifiable gap (action/docs/report/runner edge case), then TDD/verify/commit.
+## Round 27 — 2026-12-30
+- งานที่เลือก: B34 — JSON-mode detection (`wantsJson`) ใช้ semantics last-wins สำหรับ `--format` และให้ `--format` ชัดเจนมี precedence เหนือ `--json` (ให้สอดคล้อง parseArgs)
+- เหตุผล: ก่อนแก้ `wantsJson` คืน true ถ้าเจอ `--format json` ตัวใดก็ได้ใน argv ทำให้ parse/crash error ถูกส่งเป็น JSON แม้ผู้ใช้ override ด้วย `--format text` ทีหลัง (ไม่ตรงกับพฤติกรรม parsing จริง)
+- สิ่งที่เปลี่ยน: `src/cli.ts` ปรับ `wantsJson()` ให้สแกน argv แบบ last-wins และคืนค่าตาม `--format` สุดท้ายถ้ามี; เพิ่ม test `uses last --format value when deciding JSON mode for parse errors` ใน `test/cli.test.ts`; อัปเดต `CHANGELOG.md`, `.improve/BACKLOG.md`; rebuild `dist/cli.js`
+- verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (88 passed, 4 skipped)
+- ผล: PASS
+- commit: 1f9b0ce
+- ถัดไป: audit หา edge case/contract drift เล็กๆ ต่อ (เช่น action/CLI/docs) โดยยังคง TDD และไม่แตะ verdict semantics
