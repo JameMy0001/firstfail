@@ -50,3 +50,4 @@ Scoring: Priority = (Impact*2) - Effort - Risk. Do P0 first.
 - [x] B40 (r33, api/robustness): normalize+validate ifNoTests in runCheck API (case/whitespace accepted; invalid rejected), matching CLI.
 - [x] B41 (r34, api/contract): include version in runCheck API results for schema parity with CLI JSON output.
 - [x] B42 (r35, api/test): cover runCheck cwd trimming with PROVEN-friendly test.
+- [x] B43 (r36, api/test): cover whitespace-only testCmd treated as unset and falls back to runner detection (PROVEN-friendly vs main).

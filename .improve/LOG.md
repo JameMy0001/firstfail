@@ -321,3 +321,22 @@
 - Commit: 8e77e0d
 - Reflection (rounds 31-35): improved runCheck API parity with CLI without touching verdict semantics. R31 trimmed cwd/base/head/testCmd inputs (TDD, PROVEN). R32 rejected invalid timeoutMs with clear ERROR (TDD). R33 normalized/validated ifNoTests case/whitespace (TDD). R34 added missing `version` to all runCheck results for schema/CLI parity (TDD). R35 added PROVEN-friendly cwd-trim contract test. Risks: API now stricter on invalid timeoutMs/ifNoTests (good for contract, but callers passing bad values will get ERROR instead of incidental behavior) — matches schema/CLI. Tests added to existing test files remain base-RED/PROVEN-safe. No verdict logic changed.
 - Next: round 36 (audit next small verifiable bug/DX gap; prefer TDD where code changes; keep loop going).
+
+## Round 35 — 2026-12-30 (reflection round)
+- Type: test/contract coverage (API parity)
+- Problem/opportunity: `runCheck` cwd trimming was implemented (r31) but only base/head were explicitly covered by a PROVEN-friendly test; cwd whitespace regression would be easy to miss.
+- Change: Added `test/check.test.ts` case `trims cwd option value` passing `cwd: "  ${dir}  "` and expecting PROVEN exit 0. Confirmed PASS on current branch (full suite green). This is PROVEN-friendly vs main because main does not trim `opts.cwd` before git operations.
+- Verify: `npm run build` PASS; `npm run typecheck` PASS; `npm test` PASS (94 passed, 4 skipped; 9 files).
+- Result: PASS
+- Commit: 8e77e0d
+- Reflection (rounds 31-35): improved runCheck API parity with CLI without touching verdict semantics. R31 trimmed cwd/base/head/testCmd inputs (TDD, PROVEN). R32 rejected invalid timeoutMs with clear ERROR (TDD). R33 normalized/validated ifNoTests case/whitespace (TDD). R34 added missing `version` to all runCheck results for schema/CLI parity (TDD). R35 added PROVEN-friendly cwd-trim contract test. Risks: API now stricter on invalid timeoutMs/ifNoTests (good for contract, but callers passing bad values will get ERROR instead of incidental behavior) — matches schema/CLI. Tests added to existing test files remain base-RED/PROVEN-safe. No verdict logic changed.
+- Next: round 36 (audit next small verifiable bug/DX gap; prefer TDD where code changes; keep loop going).
+
+## Round 36
+- Date: 2026-12-30
+- Work: B43 — added PROVEN-friendly regression test covering whitespace-only `testCmd` being treated as unset in `runCheck` (falls back to runner detection). No production code change needed (trim already present from r31); test confirms contract against main behavior.
+- Files: test/check.test.ts, .improve/BACKLOG.md, .improve/LOG.md
+- Verify: npm run build PASS; npm run typecheck PASS; npm test PASS.
+- Result: PASS
+- Commit: <pending>
+- Next: stop after this round per user request and provide human summary.

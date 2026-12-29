@@ -166,6 +166,17 @@ describe('runCheck integration (vitest)', () => {
     expect(res.verdict).toBe('ERROR');
     expect(res.reason).toContain('dynamic test declaration');
   }, 90000);
+
+  it('treats whitespace-only testCmd as unset and falls back to runner detection', async () => {
+    const dir = fixture(
+      { 'src/cart.js': baseCart },
+      { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest },
+      { type: 'module', devDependencies: { vitest: '^5.0.0' } },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', testCmd: '   ', timeoutMs: 60000, ifNoTests: 'fail' });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
 });
 
 describe('runCheck integration (jest)', () => {
