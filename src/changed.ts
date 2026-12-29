@@ -163,7 +163,10 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
     }
   }
   if (cases.length === 0 && ambiguous.length === 0) {
-    ambiguous.push('test files changed but no changed test cases could be identified');
+    const names = input.testFiles.map((f) => f.path).join(', ');
+    ambiguous.push(names
+      ? `test files changed but no changed test cases could be identified (${names})`
+      : 'test files changed but no changed test cases could be identified');
   }
   return { cases, ambiguous };
 }

@@ -189,4 +189,19 @@ describe('identifyChangedCases', () => {
     });
     expect(res.ambiguous).toHaveLength(1);
   });
+
+  it('reports file names when changed tests cannot be identified', () => {
+    const content = "import { test } from 'vitest';\n\ntest('existing', () => {\n  expect(1).toBe(1);\n});\n";
+    const result = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: [{ path: 'test/math.test.ts', status: 'modified' }],
+      addedLines: new Map([['test/math.test.ts', new Set([1])]]),
+      headContents: new Map([['test/math.test.ts', content]]),
+      headReport: { cases: [{ file: 'test/math.test.ts', name: 'existing', outcome: { kind: 'PASS' } }], fileErrors: [] },
+    });
+    expect(result.cases).toEqual([]);
+    expect(result.ambiguous).toEqual([
+      'test files changed but no changed test cases could be identified (test/math.test.ts)',
+    ]);
+  });
 });
