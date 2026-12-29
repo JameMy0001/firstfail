@@ -209,3 +209,9 @@
 - ผล: PASS (build/typecheck/test 83 passed, 4 skipped)
 - commit: 301ec22
 - ถัดไป: รอบ 23 audit ต่อ (ดู action/report/docs contract drift เล็กๆ ที่ verify ได้)
+
+## Round 23
+- Work: Include version/schema/base/head/changed-tests metadata in PR comment body (same as step summary). TDD: added action.yml contract test asserting comment block (after `<!-- firstfail -->`) contains metadata lines; RED on old comment block then PASS after fix.
+- Result: PASS (build PASS, typecheck PASS, npm test PASS: 84 passed, 4 skipped)
+- Commit: c0998b0
+- Next: Round 24 — audit for small verifiable DX/contract improvement and continue loop.
