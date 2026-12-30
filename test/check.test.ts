@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { symlinkSync } from 'node:fs';
+import { rmSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRepo, commitFiles, cleanupTempRepos, gitOut } from './helpers/gitRepo.js';
 import { runCheck } from '../src/check.js';
@@ -134,6 +134,21 @@ describe('runCheck integration (vitest)', () => {
     expect(bad.verdict).toBe('ERROR');
     expect(bad.exitCode).toBe(2);
     expect(bad.reason).toContain('if-no-tests');
+  }, 90000);
+
+  it('ignores a deleted test file when no runnable changed tests remain', async () => {
+    const dir = createRepo({
+      'package.json': JSON.stringify({ type: 'module' }),
+      '.gitignore': 'node_modules\n',
+      'src/cart.js': baseCart,
+      'test/cart.test.js': provenTest,
+    });
+    symlinkSync(join(projectRoot, 'node_modules'), join(dir, 'node_modules'), 'dir');
+    rmSync(join(dir, 'test/cart.test.js'));
+    gitOut(dir, ['add', '-A']);
+    gitOut(dir, ['commit', '-m', 'delete test']);
+    const res = await runCheck(opts(dir));
+    expect(res).toMatchObject({ verdict: 'NO_TESTS', exitCode: 1, reason: 'no test files changed' });
   }, 90000);
 
   it('includes version in runCheck API results', async () => {
