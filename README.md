@@ -232,7 +232,7 @@ exit "$status"
 - firstfail does not install dependencies or provision services. Missing tools, databases, or environment variables surface as `LOAD_ERROR` or `ERROR`.
 - Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
 - If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.
-- Wrappers like `npm test` / `yarn test` / `pnpm test` / `bun run test` / `make` / `just` are not supported as `--test-cmd`; pass the runner command itself. (`bun test` is bun's built-in runner and is not treated as a wrapper, but it is not a supported firstfail runner.)
+- Wrappers like `npm test` / `yarn test` / `pnpm test` / `bun run test` / `make` / `just` are not supported as `--test-cmd`; pass the runner command itself. (`bun test` is bun's built-in runner and is not treated as a wrapper, but it is not a supported firstfail runner.) `--test-cmd` must be a single-line runner command: shell operators (`&&`, `||`, `|`, `;`), redirections (`>`, `>>`, `<`, `<<`), and multiline values are rejected.
 
 ## Security
 

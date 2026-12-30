@@ -9,7 +9,7 @@ inputs:
     required: false
     default: ''
   test-cmd:
-    description: Runner-level test command (vitest, jest, mocha, pytest, or node --test). Wrapper scripts like npm test are not supported. Leading KEY=VALUE env prefixes are supported. Shell operators/redirections (&&, ||, |, ;, >, 2>&1) are not supported.
+    description: Runner-level test command (vitest, jest, mocha, pytest, or node --test). Wrapper scripts like npm test are not supported. Shell operators, redirections, and multiline commands are not supported. Leading KEY=VALUE env prefixes are supported. Shell operators/redirections (&&, ||, |, ;, >, 2>&1) are not supported.
     required: false
     default: ''
   allow-import:
