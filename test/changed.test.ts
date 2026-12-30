@@ -173,6 +173,20 @@ describe('findTestBlocks', () => {
       { name: 'TestB::test_same', startLine: 8, endLine: 13 },
     ]);
   });
+
+  it('finds async def pytest test blocks', () => {
+    const py = [
+      'async def test_async_case():',
+      '    assert True',
+      '',
+      'def test_sync_case():',
+      '    assert True',
+    ].join('\n');
+    expect(findTestBlocks('tests/test_m.py', py, 'pytest')).toEqual([
+      { name: 'test_async_case', startLine: 1, endLine: 2 },
+      { name: 'test_sync_case', startLine: 4, endLine: 5 },
+    ]);
+  });
 });
 
 describe('identifyChangedCases', () => {
