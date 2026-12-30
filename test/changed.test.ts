@@ -227,6 +227,19 @@ describe('findTestBlocks', () => {
       { name: 'test_three', startLine: 8, endLine: 11 },
     ]);
   });
+  it('does not treat block-comment markers inside regex literals as comments', () => {
+    const content = [
+      'const re = /[/*]/;',
+      "describe('cart', () => {",
+      "  it('discounts', () => {",
+      "    expect(re.test('*')).toBe(true);",
+      '  });',
+      '});',
+    ].join('\n');
+    expect(findTestBlocks('test/cart.test.ts', content, 'vitest')).toEqual([
+      { name: 'cart discounts', startLine: 3, endLine: 5 },
+    ]);
+  });
 });
 
 describe('identifyChangedCases', () => {

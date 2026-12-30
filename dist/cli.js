@@ -604,8 +604,19 @@ function findDescribeBlocks(_filePath, content, runner) {
   return describes;
 }
 function stripBlockComments(line, inBlock, inTemplate = false) {
+  const canStartRegex = (prev, pWord) => {
+    if (prev === "") return true;
+    if ("([,{=;:!&|?<>+-*%^~".includes(prev)) return true;
+    if (/[A-Za-z0-9_$]/.test(prev)) {
+      return /^(?:return|throw|case|delete|void|typeof|new|in|of|instanceof|yield|await|else|do|default)$/.test(pWord);
+    }
+    return false;
+  };
   let code = "";
   let i = 0;
+  let prevSig = "";
+  let word = "";
+  let prevWord = "";
   if (inTemplate) {
     let closed = false;
     while (i < line.length) {
@@ -623,6 +634,7 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
     if (!closed) return { code, inBlock, inTemplate: true };
     code += "`";
     inTemplate = false;
+    prevSig = "`";
   }
   while (i < line.length) {
     const ch = line[i];
@@ -642,7 +654,41 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
       continue;
     }
     if (ch === "/" && next === "/") break;
+    if (ch === "/" && canStartRegex(prevSig, prevWord)) {
+      code += ch;
+      i++;
+      let inClass = false;
+      while (i < line.length) {
+        const c = line[i];
+        code += c;
+        i++;
+        if (c === "\\") {
+          if (i < line.length) {
+            code += line[i];
+            i++;
+          }
+          continue;
+        }
+        if (c === "[") {
+          inClass = true;
+          continue;
+        }
+        if (c === "]") {
+          inClass = false;
+          continue;
+        }
+        if (c === "/" && !inClass) break;
+      }
+      prevSig = "/";
+      prevWord = "";
+      word = "";
+      continue;
+    }
     if (ch === "'" || ch === '"' || ch === "`") {
+      if (word) {
+        prevWord = word;
+        word = "";
+      }
       const q = ch;
       code += ch;
       i++;
@@ -664,9 +710,23 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
         }
       }
       if (q === "`" && !closed) inTemplate = true;
+      prevSig = q;
+      prevWord = "";
       continue;
     }
+    if (/[A-Za-z0-9_$]/.test(ch)) {
+      word += ch;
+      prevSig = ch;
+      code += ch;
+      i++;
+      continue;
+    }
+    if (word) {
+      prevWord = word;
+      word = "";
+    }
     code += ch;
+    if (!/\s/.test(ch)) prevSig = ch;
     i++;
   }
   return { code, inBlock, inTemplate };

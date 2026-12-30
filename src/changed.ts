@@ -238,8 +238,19 @@ function stripBlockComments(
   inBlock: boolean,
   inTemplate = false,
 ): { code: string; inBlock: boolean; inTemplate: boolean } {
+  const canStartRegex = (prev: string, pWord: string): boolean => {
+    if (prev === '') return true;
+    if ('([,{=;:!&|?<>+-*%^~'.includes(prev)) return true;
+    if (/[A-Za-z0-9_$]/.test(prev)) {
+      return /^(?:return|throw|case|delete|void|typeof|new|in|of|instanceof|yield|await|else|do|default)$/.test(pWord);
+    }
+    return false;
+  };
   let code = '';
   let i = 0;
+  let prevSig = '';
+  let word = '';
+  let prevWord = '';
   if (inTemplate) {
     // Skip the remainder of a multi-line template literal started on an earlier line.
     let closed = false;
@@ -252,6 +263,7 @@ function stripBlockComments(
     if (!closed) return { code, inBlock, inTemplate: true };
     code += '`';
     inTemplate = false;
+    prevSig = '`';
   }
   while (i < line.length) {
     const ch = line[i]!;
@@ -262,7 +274,28 @@ function stripBlockComments(
     }
     if (ch === '/' && next === '*') { inBlock = true; i += 2; continue; }
     if (ch === '/' && next === '/') break;
+    if (ch === '/' && canStartRegex(prevSig, prevWord)) {
+      // Regex literals may contain comment-like sequences such as /[/*]/.
+      // Consume the whole literal so it cannot toggle block-comment state.
+      code += ch;
+      i++;
+      let inClass = false;
+      while (i < line.length) {
+        const c = line[i]!;
+        code += c;
+        i++;
+        if (c === '\\') { if (i < line.length) { code += line[i]!; i++; } continue; }
+        if (c === '[') { inClass = true; continue; }
+        if (c === ']') { inClass = false; continue; }
+        if (c === '/' && !inClass) break;
+      }
+      prevSig = '/';
+      prevWord = '';
+      word = '';
+      continue;
+    }
     if (ch === "'" || ch === '"' || ch === '`') {
+      if (word) { prevWord = word; word = ''; }
       const q = ch;
       code += ch;
       i++;
@@ -275,9 +308,20 @@ function stripBlockComments(
         if (c === q) { closed = true; break; }
       }
       if (q === '`' && !closed) inTemplate = true;
+      prevSig = q;
+      prevWord = '';
       continue;
     }
+    if (/[A-Za-z0-9_$]/.test(ch)) {
+      word += ch;
+      prevSig = ch;
+      code += ch;
+      i++;
+      continue;
+    }
+    if (word) { prevWord = word; word = ''; }
     code += ch;
+    if (!/\s/.test(ch)) prevSig = ch;
     i++;
   }
   return { code, inBlock, inTemplate };
