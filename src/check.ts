@@ -81,7 +81,7 @@ function reasonFor(cases: CaseVerdict[]): string {
 export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
   // Resolve to an absolute path so relative --cwd values (e.g. `.`) still produce
   // valid symlinks and worktree paths.
-  const cwd = resolve(opts.cwd.trim() || opts.cwd);
+  const cwd = resolve(opts.cwd.trim() || '.');
   const baseArg = opts.base?.trim() || undefined;
   const headArg = opts.head?.trim() || undefined;
   const testCmdArg = opts.testCmd?.trim() || undefined;

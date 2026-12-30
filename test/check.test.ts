@@ -42,6 +42,19 @@ describe('runCheck integration (vitest)', () => {
     expect(res.exitCode).toBe(0);
   }, 90000);
 
+  it('uses the current directory for a whitespace-only cwd option', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const prev = process.cwd();
+    process.chdir(dir);
+    try {
+      const res = await runCheck({ ...opts(dir), cwd: '   ' });
+      expect(res.verdict).toBe('PROVEN');
+      expect(res.exitCode).toBe(0);
+    } finally {
+      process.chdir(prev);
+    }
+  }, 90000);
+
   it('accepts a relative cwd option value', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck({ ...opts(dir), cwd: relative(process.cwd(), dir) });

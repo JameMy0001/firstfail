@@ -5846,7 +5846,7 @@ function reasonFor(cases) {
   return `${cases.length} changed test(s): ${parts.join(", ")}`;
 }
 async function runCheck(opts) {
-  const cwd = resolve3(opts.cwd.trim() || opts.cwd);
+  const cwd = resolve3(opts.cwd.trim() || ".");
   const baseArg = opts.base?.trim() || void 0;
   const headArg = opts.head?.trim() || void 0;
   const testCmdArg = opts.testCmd?.trim() || void 0;
