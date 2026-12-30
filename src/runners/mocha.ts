@@ -79,10 +79,11 @@ export const mochaAdapter: RunnerAdapter = {
   id: 'mocha',
   buildArgs: (testFiles, reportPath) => [...testFiles, '--reporter', 'json', '--reporter-option', `output=${reportPath}`],
   parseReport: async (reportPath, repoDir) => parseMochaReport(await readFile(reportPath, 'utf8'), repoDir),
-  noReport: ({ stderr, testFiles }) => {
+  noReport: ({ stderr, stdout, testFiles }) => {
     // A module load or syntax error aborts mocha before it writes a JSON report.
-    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(stderr)) return null;
-    const message = stderr.trim().slice(-1000) || 'mocha failed to load test files';
+    const detail = stderr.trim() || (stdout ?? '').trim();
+    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(detail)) return null;
+    const message = detail.slice(-1000) || 'mocha failed to load test files';
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   },
 };

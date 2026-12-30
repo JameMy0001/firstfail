@@ -476,9 +476,10 @@ var mochaAdapter = {
   id: "mocha",
   buildArgs: (testFiles, reportPath) => [...testFiles, "--reporter", "json", "--reporter-option", `output=${reportPath}`],
   parseReport: async (reportPath, repoDir) => parseMochaReport(await readFile2(reportPath, "utf8"), repoDir),
-  noReport: ({ stderr, testFiles }) => {
-    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(stderr)) return null;
-    const message = stderr.trim().slice(-1e3) || "mocha failed to load test files";
+  noReport: ({ stderr, stdout, testFiles }) => {
+    const detail = stderr.trim() || (stdout ?? "").trim();
+    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(detail)) return null;
+    const message = detail.slice(-1e3) || "mocha failed to load test files";
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   }
 };
@@ -4768,9 +4769,10 @@ var pytestAdapter = {
   id: "pytest",
   buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, "-q"],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile3(reportPath, "utf8"), repoDir),
-  noReport: ({ stderr, testFiles }) => {
-    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(stderr)) return null;
-    const message = stderr.trim().slice(-1e3) || "pytest collection failed";
+  noReport: ({ stderr, stdout, testFiles }) => {
+    const detail = stderr.trim() || (stdout ?? "").trim();
+    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(detail)) return null;
+    const message = detail.slice(-1e3) || "pytest collection failed";
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   }
 };

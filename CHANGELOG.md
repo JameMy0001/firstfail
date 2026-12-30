@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 - Capture runner stdout and use it when `node --test` exits without a JUnit report, so module-load errors printed to stdout are surfaced.
 - Fall back to runner stdout in the generic no-report infrastructure error when stderr is empty.
 - Report a clear signal name when a runner is killed without writing a report (instead of `code null`).
+- Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 
 ## 0.2.0 - 2026-12-30
 

@@ -110,10 +110,11 @@ export const pytestAdapter: RunnerAdapter = {
   id: 'pytest',
   buildArgs: (testFiles, reportPath) => [...testFiles, `--junitxml=${reportPath}`, '-q'],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir),
-  noReport: ({ stderr, testFiles }) => {
+  noReport: ({ stderr, stdout, testFiles }) => {
     // A conftest import failure aborts collection before pytest writes JUnit XML.
-    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(stderr)) return null;
-    const message = stderr.trim().slice(-1000) || 'pytest collection failed';
+    const detail = stderr.trim() || (stdout ?? '').trim();
+    if (!/loading conftest|during collection|ERROR collecting|Interrupted:/i.test(detail)) return null;
+    const message = detail.slice(-1000) || 'pytest collection failed';
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   },
 };

@@ -137,6 +137,16 @@ describe('parsePytestJunit', () => {
     expect(report?.fileErrors.map((e) => e.file)).toEqual(['tests/test_a.py']);
     expect(pytestAdapter.noReport?.({ stderr: 'unrecognized arguments: --nope', exitCode: 4, testFiles: ['tests/test_a.py'] })).toBeNull();
   });
+  it('uses stdout when pytest collection failure has no stderr', () => {
+    const report = pytestAdapter.noReport?.({
+      stderr: '',
+      stdout: "ERROR collecting tests/test_a.py\nE   ModuleNotFoundError: No module named 'src'",
+      exitCode: 2,
+      testFiles: ['tests/test_a.py'],
+    });
+    expect(report?.fileErrors.map((e) => e.file)).toEqual(['tests/test_a.py']);
+    expect(report?.fileErrors[0]?.message).toContain('ERROR collecting');
+  });
 });
 
 describe('adapters', () => {
@@ -192,6 +202,17 @@ describe('mocha adapter', () => {
     expect(fallback?.fileErrors[0].file).toBe('test/a.test.js');
     expect(fallback?.fileErrors[0].message).toContain('ERR_MODULE_NOT_FOUND');
     expect(mochaAdapter.noReport?.({ stderr: 'something else', exitCode: 1, testFiles: ['test/a.test.js'] })).toBeNull();
+  });
+  it('uses stdout when mocha load failure has no stderr', async () => {
+    const { mochaAdapter } = await import('../src/runners/mocha.js');
+    const fallback = mochaAdapter.noReport?.({
+      stderr: '',
+      stdout: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module './missing.js'\n    at import",
+      exitCode: 1,
+      testFiles: ['test/a.test.js'],
+    });
+    expect(fallback?.fileErrors.map((e) => e.file)).toEqual(['test/a.test.js']);
+    expect(fallback?.fileErrors[0]?.message).toContain('ERR_MODULE_NOT_FOUND');
   });
 });
 
