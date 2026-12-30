@@ -93,6 +93,24 @@ describe('findTestBlocks', () => {
       { name: 'cart discounts two or more', startLine: 2, endLine: 8 },
     ]);
   });
+
+  it('finds JS test blocks when a comment line separates opener and name', () => {
+    const src = [
+      "describe('cart', () => {",
+      "  it(",
+      "    // price rule",
+      "    'discounts two or more',",
+      "    () => {",
+      "      expect(total(2)).toBe(180);",
+      "    },",
+      "  );",
+      "});",
+    ].join('\n');
+    const blocks = findTestBlocks('test/cart.test.ts', src, 'vitest');
+    expect(blocks).toEqual([
+      { name: 'cart discounts two or more', startLine: 2, endLine: 8 },
+    ]);
+  });
   it('finds pytest blocks including decorators', () => {
     const py = 'import pytest\n\ndef test_a():\n    assert 1 == 1\n\n@pytest.mark.parametrize("n", [1, 2])\ndef test_b(n):\n    assert n > 0\n';
     const blocks = findTestBlocks('tests/test_m.py', py, 'pytest');

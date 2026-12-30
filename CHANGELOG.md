@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 - Detect JS/TS test declarations when the test name is on the line after `it(`/`test(`/`describe(` (multiline call formatting).
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.
+- Detect JS/TS test declarations when a `//` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 
 ## 0.2.0 - 2026-12-30
 
