@@ -265,6 +265,11 @@ describe('detect', () => {
     expect(runnerFromCommand('NODE_OPTIONS=--trace-warnings node --test')).toBe('node-test');
   });
 
+  it('does not treat node script execution with --test flag as node --test runner', () => {
+    expect(runnerFromCommand('node script.js --test')).toBeNull();
+    expect(runnerFromCommand('node mytest.mjs --test --reporter=spec')).toBeNull();
+  });
+
   it('does not confuse node --test with runner names inside file paths', () => {
     expect(runnerFromCommand('node --test test/cart.vitest.test.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test test/cart.mocha.test.mjs')).toBe('node-test');

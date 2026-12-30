@@ -5153,8 +5153,17 @@ function splitCommand(cmd) {
 }
 function runnerFromCommand(cmd) {
   const lower = cmd.toLowerCase();
-  if (/(?:^|[\s"'\/])node(?:\.exe)?\s+.*?--test(?:\s|$)/.test(lower) || /(?:^|[\s"'\/])node(?:\.exe)?\s+--test(?:\s|$)/.test(lower)) return "node-test";
-  const tokens = splitCommand(lower).map((t) => t.replace(/\\/g, "/").split("/").pop() ?? t);
+  const rawTokens = splitCommand(lower);
+  const tokens = rawTokens.map((t) => t.replace(/\\/g, "/").split("/").pop() ?? t);
+  const nodeIdx = tokens.findIndex((t) => t === "node" || t === "node.exe" || t === "nodejs");
+  if (nodeIdx >= 0) {
+    const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === "--test" || t.startsWith("--test=")));
+    if (testIdx > nodeIdx) {
+      const afterNode = rawTokens[nodeIdx + 1] ?? "";
+      const isScriptPositional = afterNode !== "" && !afterNode.startsWith("-") && /\.(?:cjs|mjs|js)$/i.test(afterNode);
+      if (!isScriptPositional) return "node-test";
+    }
+  }
   const has = (name) => tokens.some(
     (t) => t === name || t.startsWith(name + "@") || t === `${name}.cmd` || t === `${name}.exe` || t === `${name}.js` || t === `${name}.mjs` || t === `${name}.cjs` || t === `${name}.ps1`
   );

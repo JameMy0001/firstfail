@@ -3,6 +3,8 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+
+- Avoid misdetecting `node <script.js> --test` as the built-in `node --test` runner when `--test` is an argument to a script.
 - Treat leading `KEY=VALUE` env prefixes as part of the command when detecting wrapper `--test-cmd` usage (e.g. `CI=1 npm test` now gets the wrapper-specific guidance).
 
 - Recognize `py.test` / `py.test.exe` command forms as pytest when detecting the test runner.
