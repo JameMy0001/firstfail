@@ -619,6 +619,26 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('treats describe.only/skip as describe scopes', () => {
+    const content = [
+      "describe.only('group', () => {",
+      "  it('works', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      "describe.skip('other', () => {",
+      "  test('nope', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'group works', startLine: 2, endLine: 4 },
+      { name: 'other nope', startLine: 7, endLine: 9 },
+    ]);
+  });
+
   it('falls back to all file tests when a top-level line outside describes changes', () => {
     const content = [
       "const helper = () => 2;",
