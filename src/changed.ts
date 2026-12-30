@@ -12,6 +12,8 @@ const DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each
 const DYNAMIC_NAME = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
 // test/describe call where the name arg is a non-literal expression (computed/variable)
 const COMPUTED_NAME = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_$([\d!+-]/;
+// test/describe call where the string-literal name is concatenated (dynamic at runtime)
+const CONCAT_NAME = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;
@@ -130,7 +132,8 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
     const isDynamic = DYNAMIC.test(stripLine(lines[i]))
       || DYNAMIC_NAME.test(lines[i])
       || COMPUTED_NAME.test(lines[i])
-      || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2)));
+      || CONCAT_NAME.test(lines[i])
+      || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2)));
     if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;

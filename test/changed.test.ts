@@ -391,4 +391,16 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('flags string-concatenated test names as dynamic', () => {
+    const content = `describe('math', () => {
+  it('adds ' + n, () => {
+    expect(1).toBe(1);
+  });
+});
+`;
+    expect(findDynamicDeclarations('vitest', new Set([2]), content)).toEqual([
+      'dynamic test declaration at line 2 cannot be matched from the diff',
+    ]);
+  });
+
 });
