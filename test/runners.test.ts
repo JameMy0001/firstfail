@@ -261,6 +261,9 @@ describe('detect', () => {
     expect(runnerFromCommand('python -m py.test')).toBe('pytest');
     expect(runnerFromCommand('py.test-3.12 -q')).toBe('pytest');
     expect(runnerFromCommand('python3 -m pytest -k smoke')).toBe('pytest');
+
+    expect(runnerFromCommand('uv run pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('poetry run pytest')).toBe('pytest');
   });
 
   it('recognizes node --test command shim suffix variants', () => {
