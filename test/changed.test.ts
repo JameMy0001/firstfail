@@ -480,6 +480,24 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('keeps JS block boundaries when division is not mistaken for a regex', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it('a', () => {",
+      "    expect(10 / 2).toBe(5);",
+      "  });",
+      "  it('b', () => {",
+      "    expect(6 / 3).toBe(2);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd a', startLine: 2, endLine: 4 },
+      { name: 'd b', startLine: 5, endLine: 7 },
+    ]);
+  });
+
   it('finds fit/xit/fdescribe/xdescribe blocks', () => {
     const src = [
       "describe('d', () => {",
