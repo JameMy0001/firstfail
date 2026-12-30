@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Ignore JS/TS test/describe declarations inside `/* ... */` block comments when detecting changed test blocks (prevents fake block matches from commented-out tests).
 
 - Avoid false dynamic-declaration warnings for JS/TS test-like syntax inside `/* ... */` block comments.
 - Avoid treating hook/config utility calls like `describe.beforeEach('name', ...)` as describe scopes, so changed hook lines are attributed to real tests instead of producing ambiguous no-match results.

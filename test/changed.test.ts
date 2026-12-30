@@ -835,4 +835,19 @@ describe('identifyChangedCases', () => {
     expect(ambiguous).toEqual([]);
     expect(cases.map((c) => c.name)).toEqual(['d works']);
   });
+
+  it('ignores test-like declarations inside block comments', () => {
+    const content = `describe('real', () => {
+/*
+  it('fake', () => {
+    expect(1).toBe(1);
+  });
+*/
+  it('real test', () => {
+    expect(1).toBe(1);
+  });
+});`;
+    const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');
+    expect(blocks.map((b) => b.name)).toEqual(['real real test']);
+  });
 });

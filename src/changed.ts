@@ -79,14 +79,17 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   }
 
   const describes: Array<{ title: string; startIdx: number; endIdx: number }> = [];
+  let inBlock = false;
+  const stripped: string[] = [];
+  for (const line of lines) { const s = stripBlockComments(line, inBlock); inBlock = s.inBlock; stripped.push(s.code); }
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(lines[i]);
+    let m = JS_DESC.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
-          const next = lines[i + k].trim();
-          m = JS_DESC.exec(lines[i] + ' ' + next);
+          const next = stripped[i + k].trim();
+          m = JS_DESC.exec(stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;
@@ -97,13 +100,13 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   }
   const blocks: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DECL.exec(lines[i]);
+    let m = JS_DECL.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
-          const next = lines[i + k].trim();
-          m = JS_DECL.exec(lines[i] + ' ' + next);
+          const next = stripped[i + k].trim();
+          m = JS_DECL.exec(stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;
@@ -126,15 +129,18 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
 export function findDescribeBlocks(_filePath: string, content: string, runner: RunnerId): TestBlock[] {
   if (runner === 'pytest') return [];
   const lines = content.split('\n');
+  let inBlock = false;
+  const stripped: string[] = [];
+  for (const line of lines) { const s = stripBlockComments(line, inBlock); inBlock = s.inBlock; stripped.push(s.code); }
   const describes: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(lines[i]);
+    let m = JS_DESC.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
-          const next = lines[i + k].trim();
-          m = JS_DESC.exec(lines[i] + ' ' + next);
+          const next = stripped[i + k].trim();
+          m = JS_DESC.exec(stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;
