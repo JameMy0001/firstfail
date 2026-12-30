@@ -276,7 +276,12 @@ function findTestBlocks(filePath, content, runner) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
       const open = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
-      if (open && i + 1 < lines.length) m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
+      if (open && i + 1 < lines.length) {
+        m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
+        if (!m && lines[i + 1].trim() === "" && i + 2 < lines.length) {
+          m = JS_DESC.exec(lines[i] + " " + lines[i + 2].trim());
+        }
+      }
     }
     if (m) describes.push({ title: m[3], startIdx: i, endIdx: callEndLine(lines, i) });
   }
@@ -285,7 +290,12 @@ function findTestBlocks(filePath, content, runner) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
       const open = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
-      if (open && i + 1 < lines.length) m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
+      if (open && i + 1 < lines.length) {
+        m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
+        if (!m && lines[i + 1].trim() === "" && i + 2 < lines.length) {
+          m = JS_DECL.exec(lines[i] + " " + lines[i + 2].trim());
+        }
+      }
     }
     if (!m) continue;
     const ancestors = describes.filter((d) => d.startIdx < i && i <= d.endIdx).sort((a, b) => a.startIdx - b.startIdx).map((d) => d.title);
