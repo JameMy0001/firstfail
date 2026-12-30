@@ -259,6 +259,8 @@ describe('detect', () => {
     expect(runnerFromCommand('FOO=bar pnpm exec jest')).toBe('jest');
     expect(runnerFromCommand('py.test -q')).toBe('pytest');
     expect(runnerFromCommand('python -m py.test')).toBe('pytest');
+    expect(runnerFromCommand('py.test-3.12 -q')).toBe('pytest');
+    expect(runnerFromCommand('python3 -m pytest -k smoke')).toBe('pytest');
   });
 
   it('recognizes node --test command shim suffix variants', () => {
