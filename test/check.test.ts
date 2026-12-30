@@ -217,7 +217,7 @@ describe('runCheck integration (vitest)', () => {
 
   it('rejects make/bun/pnpm/yarn wrapper --test-cmd with a runner-specific message', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
-    for (const cmd of ['make test', 'bun run test', 'pnpm test', 'yarn test', 'CI=1 npm test', 'FOO=bar make test', 'env CI=1 npm test', 'env npm test', '/usr/bin/env FOO=bar pnpm test']) {
+    for (const cmd of ['make test', 'bun run test', 'pnpm test', 'yarn test', 'CI=1 npm test', 'FOO=bar make test', 'env CI=1 npm test', 'env npm test', '/usr/bin/env FOO=bar pnpm test', 'env FOO="a b" npm test', "env 'FOO=a b' npm test"]) {
       const res = await runCheck({ ...opts(dir), testCmd: cmd });
       expect(res).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
       expect(res.reason).toContain(`unsupported test command "${cmd}"`);

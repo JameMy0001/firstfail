@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Tokenize `--test-cmd` with the quote-aware command splitter when producing wrapper diagnostics, so quoted environment assignments such as `env FOO="a b" npm test` still get the wrapper-specific error message.
 - Include all reported file cases conservatively when a changed describe contains reported tests that the block scanner cannot see (such as an inline `it` on the same line as its describe), preventing changed tests from being silently dropped from attribution.
 - Match hook stack frames by the full repo-relative path instead of only the basename, so a failure frame from a same-named test file in another directory is no longer misclassified as a hook load error.
 - Respect backslash-escaped whitespace, quotes, and shell metacharacters when splitting test commands and rejecting shell operators, while preserving Windows path separators.

@@ -5945,7 +5945,7 @@ async function runCheck(opts) {
       }
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
-        const tokens = testCmdArg.trim().split(/\s+/).filter(Boolean);
+        const tokens = splitCommand(testCmdArg);
         let envPrefix = 0;
         while (envPrefix < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[envPrefix])) envPrefix++;
         let cmdStart = envPrefix;

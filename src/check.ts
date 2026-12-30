@@ -15,7 +15,7 @@ import {
 import { isTestFile, isTestSupportFile } from './files.js';
 import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
-import { detectRunnerPlan, runnerFromCommand } from './runners/detect.js';
+import { detectRunnerPlan, runnerFromCommand, splitCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
@@ -146,7 +146,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       }
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
-        const tokens = testCmdArg.trim().split(/\s+/).filter(Boolean);
+        const tokens = splitCommand(testCmdArg);
         let envPrefix = 0;
         while (envPrefix < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[envPrefix])) envPrefix++;
         let cmdStart = envPrefix;
