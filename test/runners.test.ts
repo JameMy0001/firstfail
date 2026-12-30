@@ -265,6 +265,8 @@ describe('detect', () => {
     expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
     expect(runnerFromCommand('node.exe --test test/foo.test.mjs')).toBe('node-test');
     expect(runnerFromCommand('NODE_OPTIONS=--trace-warnings node --test')).toBe('node-test');
+    expect(runnerFromCommand('env CI=1 node --test --test-reporter=spec')).toBe('node-test');
+    expect(runnerFromCommand('npx --no-install node --test')).toBe('node-test');
   });
 
   it('does not treat node script execution with --test flag as node --test runner', () => {
