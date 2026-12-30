@@ -273,12 +273,20 @@ function findTestBlocks(filePath, content, runner) {
   }
   const describes = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = JS_DESC.exec(lines[i]);
+    let m = JS_DESC.exec(lines[i]);
+    if (!m) {
+      const open = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      if (open && i + 1 < lines.length) m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
+    }
     if (m) describes.push({ title: m[3], startIdx: i, endIdx: callEndLine(lines, i) });
   }
   const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = JS_DECL.exec(lines[i]);
+    let m = JS_DECL.exec(lines[i]);
+    if (!m) {
+      const open = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      if (open && i + 1 < lines.length) m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
+    }
     if (!m) continue;
     const ancestors = describes.filter((d) => d.startIdx < i && i <= d.endIdx).sort((a, b) => a.startIdx - b.startIdx).map((d) => d.title);
     const name = [...ancestors, m[3]].join(" ");

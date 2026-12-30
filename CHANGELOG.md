@@ -16,6 +16,7 @@ All notable changes to this project are documented here.
 - Do not misclassify `bun test` (bun's built-in test runner) as a package-script wrapper in `--test-cmd` validation.
 - Include `node --test` in the unsupported `--test-cmd` error message for consistency with supported runners.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
+- Detect JS/TS test declarations when the test name is on the line after `it(`/`test(`/`describe(` (multiline call formatting).
 
 ## 0.2.0 - 2026-12-30
 
