@@ -5238,7 +5238,7 @@ Options:
   --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
   --test-cmd <cmd>         Runner-level test command (vitest, jest, mocha, pytest),
-                           optionally prefixed with KEY=VALUE environment overrides
+                           not a wrapper like npm test; may be prefixed with KEY=VALUE
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
