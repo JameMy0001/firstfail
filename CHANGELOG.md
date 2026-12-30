@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Treat `--disable-warning` / `--disable-warnings` as value-taking node flags when detecting `node --test` commands (prevents false script-mode rejection when warning type values appear before `--test`).
 - Treat `--experimental-default-type` as a value-taking node flag when detecting `node --test` commands (prevents false script-mode rejection when its value appears before `--test`).
 - Clarify `--test-cmd` error for `bun test` (not a supported runner) instead of reporting it as a generic unsupported command.
 

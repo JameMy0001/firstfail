@@ -285,6 +285,8 @@ describe('detect', () => {
     expect(runnerFromCommand('node --import ./register.mjs --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --experimental-loader ts-node/esm --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --experimental-default-type module --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --disable-warning ExperimentalWarning --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --redirect-warnings warnings.log --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-exclude "dist/**" --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-include src --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-lines 80 --test test/foo.mjs')).toBe('node-test');
