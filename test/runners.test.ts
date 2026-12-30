@@ -248,6 +248,8 @@ describe('detect', () => {
   it('recognizes node --test commands', () => {
     expect(runnerFromCommand('node --test')).toBe('node-test');
     expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');
+    expect(runnerFromCommand('node --loader tsx --test')).toBe('node-test');
+    expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
   });
 
   it('parses node --test junit output', async () => {
