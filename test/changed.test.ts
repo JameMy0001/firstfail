@@ -170,6 +170,22 @@ describe('identifyChangedCases', () => {
     expect(res.ambiguous).toHaveLength(1);
     expect(findDynamicDeclarations('vitest', new Set([1]), each)).toHaveLength(1);
   });
+  it('flags describe.each/test.concurrent.each as dynamic declarations', () => {
+    const src = [
+      "describe.each([1, 2])('n=%i', (n) => {",
+      "  it('works', () => {",
+      '    expect(n).toBe(n);',
+      '  });',
+      '});',
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([3]), src)).toHaveLength(1);
+    const concurrent = [
+      "test.concurrent.each([1, 2])('works %i', (n) => {",
+      '  expect(n).toBe(n);',
+      '});',
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([2]), concurrent)).toHaveLength(1);
+  });
   it('flags a modified test file with no touched test block instead of returning no cases', () => {
     const res = identifyChangedCases({
       runner: 'vitest', testFiles: modified,
