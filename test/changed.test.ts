@@ -187,6 +187,46 @@ describe('findTestBlocks', () => {
       { name: 'test_sync_case', startLine: 4, endLine: 5 },
     ]);
   });
+
+  it('ignores pytest definitions inside triple-quoted strings and keeps docstrings inside blocks', () => {
+    const py = [
+      'def test_real():',
+      '    """Example:',
+      'def test_fake():',
+      '    assert False',
+      '"""',
+      '    assert True',
+      '',
+      "SNIPPET = '''",
+      'def test_also_fake():',
+      '    pass',
+      "'''",
+    ].join('\n');
+    expect(findTestBlocks('tests/test_x.py', py, 'pytest')).toEqual([
+      { name: 'test_real', startLine: 1, endLine: 6 },
+    ]);
+  });
+
+  it('ignores column-0 comments inside pytest classes and functions', () => {
+    const py = [
+      'class TestCart:',
+      '    def test_one(self):',
+      '        assert True',
+      '# column-0 note inside class',
+      '    def test_two(self):',
+      '        assert True',
+      '',
+      'def test_three():',
+      '    assert True',
+      '# column-0 note inside function',
+      '    assert True',
+    ].join('\n');
+    expect(findTestBlocks('tests/test_x.py', py, 'pytest')).toEqual([
+      { name: 'TestCart::test_one', startLine: 2, endLine: 4 },
+      { name: 'TestCart::test_two', startLine: 5, endLine: 6 },
+      { name: 'test_three', startLine: 8, endLine: 11 },
+    ]);
+  });
 });
 
 describe('identifyChangedCases', () => {

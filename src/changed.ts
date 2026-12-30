@@ -38,38 +38,90 @@ function trimEnd(lines: string[], startLine: number, endLine: number): number {
   return end;
 }
 
+// Replace Python string literals and comments with spaces while preserving
+// line structure and code indentation. This keeps declaration and block scans
+// blind to text inside (possibly multi-line) strings and comments, which in
+// Python may start at any indentation.
+function maskPython(lines: string[]): string[] {
+  const masked: string[] = [];
+  let quote: string | null = null;
+  for (const line of lines) {
+    let out = '';
+    let i = 0;
+    while (i < line.length) {
+      if (quote) {
+        if (line[i] === '\\') {
+          const n = i + 1 < line.length ? 2 : 1;
+          out += ' '.repeat(n);
+          i += n;
+          continue;
+        }
+        if (line.startsWith(quote, i)) {
+          out += ' '.repeat(quote.length);
+          i += quote.length;
+          quote = null;
+          continue;
+        }
+        out += ' ';
+        i++;
+        continue;
+      }
+      const ch = line[i]!;
+      if (ch === '#') {
+        out += ' '.repeat(line.length - i);
+        break;
+      }
+      if (ch === "'" || ch === '"') {
+        const q = line.startsWith(ch.repeat(3), i) ? ch.repeat(3) : ch;
+        out += ' '.repeat(q.length);
+        i += q.length;
+        quote = q;
+        continue;
+      }
+      out += ch;
+      i++;
+    }
+    // Single-quoted strings cannot span lines (except rare backslash
+    // continuations); reset so an unterminated quote cannot mask the file.
+    if (quote === "'" || quote === '"') quote = null;
+    masked.push(out);
+  }
+  return masked;
+}
+
 export function findTestBlocks(filePath: string, content: string, runner: RunnerId): TestBlock[] {
   const lines = content.split('\n');
   if (runner === 'pytest') {
+    const masked = maskPython(lines);
     let currentClass: string | null = null;
     let classIndent = -1;
     const decls: Array<{ name: string; defIdx: number; indent: number; startLine: number }> = [];
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].trim() === '') continue;
-      const ind = indentOf(lines[i]);
+    for (let i = 0; i < masked.length; i++) {
+      if (masked[i]!.trim() === '') continue;
+      const ind = indentOf(masked[i]!);
       if (classIndent >= 0 && ind <= classIndent) {
         currentClass = null;
         classIndent = -1;
       }
-      const cm = PY_CLASS.exec(lines[i]);
+      const cm = PY_CLASS.exec(masked[i]!);
       if (cm) {
         currentClass = cm[2];
         classIndent = cm[1].length;
         continue;
       }
-      const m = PY_DEF.exec(lines[i]);
+      const m = PY_DEF.exec(masked[i]!);
       if (!m) continue;
       // Include decorators, walking up through multi-line decorator arguments.
       let startIdx = i;
       let j = i - 1;
       let depth = 0;
       while (j >= 0) {
-        const t = lines[j].trim();
+        const t = masked[j]!.trim();
         if (t === '') {
           if (depth > 0) { j--; continue; }
           break;
         }
-        for (const ch of stripLine(t)) {
+        for (const ch of t) {
           if (')]}'.includes(ch)) depth++;
           else if ('([{'.includes(ch)) depth--;
         }
@@ -83,9 +135,9 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
     const blocks: TestBlock[] = [];
     for (const d of decls) {
       let endLine = lines.length;
-      for (let j = d.defIdx + 1; j < lines.length; j++) {
-        if (lines[j].trim() === '') continue;
-        if (indentOf(lines[j]) <= d.indent) {
+      for (let j = d.defIdx + 1; j < masked.length; j++) {
+        if (masked[j]!.trim() === '') continue;
+        if (indentOf(masked[j]!) <= d.indent) {
           endLine = j;
           break;
         }

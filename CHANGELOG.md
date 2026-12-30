@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Ignore pytest test/class declarations and block boundaries inside Python comments and multi-line strings (triple-quoted docstrings, embedded code samples) when attributing changed tests.
 - Ignore JS test-like declarations inside multi-line template literals when scanning test blocks (prevents false "cannot match changed test" errors on files that embed code samples in tests).
 - Attribute `node --test` JUnit cases to the only test file when the reporter omits the `file` attribute (Node 22), fixing `node --test` runs on Node 22.
 - Resolve relative `--cwd` values to an absolute path so `node_modules`/virtualenv symlinks in temp worktrees are valid.
