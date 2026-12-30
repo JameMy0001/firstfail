@@ -290,6 +290,8 @@ describe('detect', () => {
     expect(runnerFromCommand('node --test-coverage-exclude "dist/**" --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-include src --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-lines 80 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --env-file .env --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --env-file-if-exists .env.local --test test/foo.mjs')).toBe('node-test');
   });
 
   it('recognizes node --test commands', () => {
