@@ -970,6 +970,17 @@ describe('identifyChangedCases', () => {
     expect(blocks.map((b) => b.name)).toEqual(['real real test']);
   });
 
+  it('does not create a bogus block from an interpolated describe template name', () => {
+    const content = [
+      "describe(`x ${ '`' } y`, () => {",
+      "  it('a', () => { expect(1).toBe(1); });",
+      '});',
+    ].join('\n');
+    expect(findTestBlocks('test/x.test.ts', content, 'vitest')).toEqual([
+      { name: 'a', startLine: 2, endLine: 2 },
+    ]);
+  });
+
   it("finds JS test blocks with escaped quotes in names", () => {
     const content = "describe('d', () => {\n  it('it\\'s ok', () => {\n    expect(1).toBe(1);\n  });\n});";
     const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');

@@ -32,6 +32,16 @@ const COMPUTED_NAME = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?
 // test/describe call where the string-literal name is concatenated (dynamic at runtime)
 const CONCAT_NAME = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 
+// A backtick name containing `${` is a dynamic template literal, not a static
+// test name. The generic quote regex can otherwise stop at a backtick inside
+// the interpolation and produce a bogus ancestor/title such as `${ '`.
+function execStaticName(regex: RegExp, line: string): RegExpExecArray | null {
+  const m = regex.exec(line);
+  if (!m) return null;
+  if (m[2] === '`' && m[3].includes('${')) return null;
+  return m;
+}
+
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === '') end--;
@@ -158,13 +168,13 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
     stripped.push(s.code);
   }
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(stripped[i]);
+    let m = execStaticName(JS_DESC, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DESC.exec(stripped[i] + ' ' + next);
+          m = execStaticName(JS_DESC, stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;
@@ -175,13 +185,13 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   }
   const blocks: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DECL.exec(stripped[i]);
+    let m = execStaticName(JS_DECL, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DECL.exec(stripped[i] + ' ' + next);
+          m = execStaticName(JS_DECL, stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;
@@ -215,13 +225,13 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   }
   const describes: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(stripped[i]);
+    let m = execStaticName(JS_DESC, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DESC.exec(stripped[i] + ' ' + next);
+          m = execStaticName(JS_DESC, stripped[i] + ' ' + next);
           if (m) break;
           if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
           m = null;

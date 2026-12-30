@@ -407,6 +407,12 @@ var DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|
 var DYNAMIC_NAME = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
 var COMPUTED_NAME = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
 var CONCAT_NAME = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
+function execStaticName(regex, line) {
+  const m = regex.exec(line);
+  if (!m) return null;
+  if (m[2] === "`" && m[3].includes("${")) return null;
+  return m;
+}
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;
@@ -533,13 +539,13 @@ function findTestBlocks(filePath, content, runner) {
     stripped.push(s.code);
   }
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(stripped[i]);
+    let m = execStaticName(JS_DESC, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DESC.exec(stripped[i] + " " + next);
+          m = execStaticName(JS_DESC, stripped[i] + " " + next);
           if (m) break;
           if (next !== "" && !next.startsWith("//") && !next.startsWith("/*")) {
             m = null;
@@ -553,13 +559,13 @@ function findTestBlocks(filePath, content, runner) {
   }
   const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DECL.exec(stripped[i]);
+    let m = execStaticName(JS_DECL, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DECL.exec(stripped[i] + " " + next);
+          m = execStaticName(JS_DECL, stripped[i] + " " + next);
           if (m) break;
           if (next !== "" && !next.startsWith("//") && !next.startsWith("/*")) {
             m = null;
@@ -592,13 +598,13 @@ function findDescribeBlocks(_filePath, content, runner) {
   }
   const describes = [];
   for (let i = 0; i < lines.length; i++) {
-    let m = JS_DESC.exec(stripped[i]);
+    let m = execStaticName(JS_DESC, stripped[i]);
     if (!m) {
       const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
-          m = JS_DESC.exec(stripped[i] + " " + next);
+          m = execStaticName(JS_DESC, stripped[i] + " " + next);
           if (m) break;
           if (next !== "" && !next.startsWith("//") && !next.startsWith("/*")) {
             m = null;
