@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Avoid misdetecting the test runner when a file-path argument contains another runner name (e.g. `npx jest .../vitest-migration.test.ts` is detected as jest, not vitest).
 - Avoid treating Playwright config/utility calls like `test.use(...)` / `test.slow(...)` as test-case blocks (prevents false changed-test attribution).
 - When a modified/renamed JS/TS or pytest test file has no added diff lines, conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
 

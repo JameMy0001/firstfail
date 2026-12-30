@@ -33,10 +33,21 @@ export function splitCommand(cmd: string): string[] {
 export function runnerFromCommand(cmd: string): RunnerId | null {
   const lower = cmd.toLowerCase();
   if (/(?:^|[\s"'\/])node(?:\.exe)?\s+.*?--test(?:\s|$)/.test(lower) || /(?:^|[\s"'\/])node(?:\.exe)?\s+--test(?:\s|$)/.test(lower)) return 'node-test';
-  if (lower.includes('vitest')) return 'vitest';
-  if (lower.includes('jest')) return 'jest';
-  if (lower.includes('mocha')) return 'mocha';
-  if (lower.includes('pytest')) return 'pytest';
+  const tokens = splitCommand(lower).map((t) => t.replace(/\\/g, '/').split('/').pop() ?? t);
+  const has = (name: string) => tokens.some((t) =>
+    t === name
+    || t.startsWith(name + '@')
+    || t === `${name}.cmd`
+    || t === `${name}.exe`
+    || t === `${name}.js`
+    || t === `${name}.mjs`
+    || t === `${name}.cjs`
+    || t === `${name}.ps1`
+  );
+  if (has('vitest')) return 'vitest';
+  if (has('jest')) return 'jest';
+  if (has('mocha')) return 'mocha';
+  if (has('pytest')) return 'pytest';
   return null;
 }
 

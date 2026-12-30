@@ -261,6 +261,12 @@ describe('detect', () => {
     expect(runnerFromCommand('node --test test/cart.pytest.test.mjs')).toBe('node-test');
   });
 
+  it('does not confuse runner names inside file path arguments', () => {
+    expect(runnerFromCommand('npx jest --runTestsByPath test/vitest-migration.test.ts')).toBe('jest');
+    expect(runnerFromCommand('pnpm exec mocha test/jest-helper.test.js')).toBe('mocha');
+    expect(runnerFromCommand('npx vitest run test/jest-compat.test.ts')).toBe('vitest');
+  });
+
   it('parses node --test junit output', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     const dir = tempDir({});
