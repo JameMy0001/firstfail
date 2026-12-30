@@ -201,6 +201,7 @@ var JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 var DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
+var DYNAMIC_NAME = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;
@@ -313,7 +314,13 @@ function findDynamicDeclarations(runner, added, content) {
   const lines = content.split("\n");
   const msgs = [];
   for (let i = 0; i < lines.length; i++) {
-    if (!DYNAMIC.test(stripLine(lines[i]))) continue;
+    const next1 = (lines[i + 1] ?? "").trim();
+    const next2 = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? (lines[i + 2] ?? "").trim() : "";
+    const joined1 = lines[i] + " " + next1;
+    const joined2 = next2 ? lines[i] + " " + next2 : joined1;
+    const opener = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(/.test(lines[i]);
+    const isDynamic = DYNAMIC.test(stripLine(lines[i])) || DYNAMIC_NAME.test(lines[i]) || opener && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2));
+    if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;
     for (const ln of added) {

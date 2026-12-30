@@ -298,6 +298,25 @@ describe('identifyChangedCases', () => {
     ].join('\n');
     expect(findDynamicDeclarations('vitest', new Set([4, 5]), content).length).toBeGreaterThan(0);
   });
+  it('flags template literal test names with interpolation as dynamic', () => {
+    const src = [
+      "const n = 1;",
+      "it(`adds ${n}`, () => {",
+      "  expect(n).toBe(1);",
+      "});",
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([2]), src)).toHaveLength(1);
+  });
+  it('flags multiline template literal test names with interpolation as dynamic', () => {
+    const src = [
+      'const n = 1;',
+      'it(',
+      '  `adds ${n}`,',
+      '  () => { expect(n).toBe(1); },',
+      ');',
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([3]), src)).toHaveLength(1);
+  });
   it('flags a modified test file with no touched test block instead of returning no cases', () => {
     const res = identifyChangedCases({
       runner: 'vitest', testFiles: modified,
