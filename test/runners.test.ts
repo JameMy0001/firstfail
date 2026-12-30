@@ -223,6 +223,43 @@ describe('detect', () => {
     expect(runnerFromCommand('python3 -m pytest')).toBe('pytest');
     expect(runnerFromCommand('npm test')).toBeNull();
   });
+
+  it('recognizes node --test commands', () => {
+    expect(runnerFromCommand('node --test')).toBe('node-test');
+    expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');
+  });
+
+  it('parses node --test junit output', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="passes" time="0.001" classname="test" file="${join(dir, 'a.test.mjs')}"/>
+	<testcase name="fails" time="0.001" classname="test" file="${join(dir, 'a.test.mjs')}">
+		<failure type="testCodeFailure" message="boom">boom</failure>
+	</testcase>
+	<testcase name="skipped" time="0.000" classname="test" file="${join(dir, 'a.test.mjs')}">
+		<skipped type="skipped" message="true"/>
+	</testcase>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([
+      ['passes', 'PASS'],
+      ['fails', 'RED'],
+      ['skipped', 'SKIP'],
+    ]);
+    expect(report.cases[1].outcome.message).toContain('boom');
+  });
+
+  it('builds node --test args with junit reporter', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    expect(nodeTestAdapter.buildArgs(['test/a.test.mjs'], '/tmp/r.xml')).toEqual([
+      'test/a.test.mjs',
+      '--test-reporter=junit',
+      '--test-reporter-destination=/tmp/r.xml',
+    ]);
+  });
   it('detects runner and package manager', async () => {
     const a = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }), 'pnpm-lock.yaml': '' });
     expect(await detectRunner(a, ['test/a.test.ts'])).toEqual({ runner: 'vitest', command: 'pnpm exec vitest run' });

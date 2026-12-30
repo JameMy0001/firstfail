@@ -4716,7 +4716,10 @@ function parsePytestJunit(xml, repoDir) {
   const doc = parser.parse(xml);
   const suites = [];
   if (doc.testsuites && typeof doc.testsuites === "object") {
-    suites.push(...toArray(doc.testsuites.testsuite));
+    const ts = doc.testsuites;
+    suites.push(...toArray(ts.testsuite));
+    const direct = toArray(ts.testcase);
+    if (direct.length > 0) suites.push({ testcase: direct, "@_name": attr(ts, "name"), "@_file": attr(ts, "file") });
   } else if (doc.testsuite) {
     suites.push(...toArray(doc.testsuite));
   }
@@ -4759,17 +4762,30 @@ var pytestAdapter = {
   }
 };
 
+// src/runners/node-test.ts
+import { readFile as readFile4 } from "node:fs/promises";
+var nodeTestAdapter = {
+  id: "node-test",
+  buildArgs: (testFiles, reportPath) => [
+    ...testFiles,
+    "--test-reporter=junit",
+    `--test-reporter-destination=${reportPath}`
+  ],
+  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir)
+};
+
 // src/runners/index.ts
 var adapters = {
   vitest: vitestAdapter,
   jest: jestAdapter,
   mocha: mochaAdapter,
-  pytest: pytestAdapter
+  pytest: pytestAdapter,
+  "node-test": nodeTestAdapter
 };
 
 // src/runners/detect.ts
 import { existsSync as existsSync3 } from "node:fs";
-import { readFile as readFile4 } from "node:fs/promises";
+import { readFile as readFile5 } from "node:fs/promises";
 import { dirname as dirname2, join as join3 } from "node:path";
 function splitCommand(cmd) {
   const args = [];
@@ -4803,11 +4819,12 @@ function runnerFromCommand(cmd) {
   if (lower.includes("jest")) return "jest";
   if (lower.includes("mocha")) return "mocha";
   if (lower.includes("pytest")) return "pytest";
+  if (/(?:^|[\s"'\/])node(?:\.exe)?\s+.*?--test(?:\s|$)/.test(lower) || /(?:^|[\s"'\/])node(?:\.exe)?\s+--test(?:\s|$)/.test(lower)) return "node-test";
   return null;
 }
 async function readPackageJson(dir) {
   try {
-    const parsed = JSON.parse(await readFile4(join3(dir, "package.json"), "utf8"));
+    const parsed = JSON.parse(await readFile5(join3(dir, "package.json"), "utf8"));
     return parsed !== null && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;

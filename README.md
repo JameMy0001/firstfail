@@ -89,9 +89,10 @@ Example (`--format json`):
 | vitest | `npx vitest run` | `--reporter=json` |
 | jest | `npx jest` | `--json` |
 | mocha | `npx mocha` | `--reporter json` |
+| node --test | `node --test` | `--test-reporter=junit` |
 | pytest | `python3 -m pytest` | `--junitxml` |
 
-`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Leading `KEY=VALUE` pairs before the runner command are passed to the runner process (for example `CI=1 npx vitest run`). Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise it finds the runner from the nearest `package.json` around each changed JS/TS test file (walking up to the repository root if a workspace package does not declare one). Each workspace package runs in the directory whose `package.json` declares vitest, jest, or mocha, and `pnpm exec` / `yarn` / `bunx` / `npx` is chosen from the nearest lockfile. Mocha suites may use `describe`/`context` and `it`/`specify`.
+`--test-cmd` must name the runner itself. firstfail appends the changed test files and the structured-output flags, so wrapper scripts such as `npm test` or `make test` are rejected with `ERROR`. Leading `KEY=VALUE` pairs before the runner command are passed to the runner process (for example `CI=1 npx vitest run`). Without `--test-cmd`, firstfail auto-detects: pytest when every changed test is a `.py` file; otherwise it finds the runner from the nearest `package.json` around each changed JS/TS test file (walking up to the repository root if a workspace package does not declare one). Each workspace package runs in the directory whose `package.json` declares vitest, jest, or mocha, and `pnpm exec` / `yarn` / `bunx` / `npx` is chosen from the nearest lockfile. Mocha suites may use `describe`/`context` and `it`/`specify`. The built-in `node --test` runner is supported via `--test-cmd` (auto-detection is not attempted).
 
 ## Verdicts
 

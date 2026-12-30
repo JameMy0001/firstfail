@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 - Clarified the error when `--test-cmd` points to a wrapper script (for example `npm test`) instead of the runner command.
 - Flag `describe.each`/`test.concurrent.each` (and other chained dynamic declarations) as ambiguous instead of misidentifying changed cases.
 - Flag multiline chained `.each`/`.for` dynamic declarations (for example `.each(...)` on its own line) as ambiguous.
+- Support the built-in `node --test` runner via `--test-cmd` (JUnit report parsing).
 
 ## 0.2.0 - 2026-12-30
 

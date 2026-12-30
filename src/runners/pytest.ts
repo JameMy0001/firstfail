@@ -55,7 +55,11 @@ export function parsePytestJunit(xml: string, repoDir: string): RunnerReport {
   const doc = parser.parse(xml) as Node;
   const suites: Node[] = [];
   if (doc.testsuites && typeof doc.testsuites === 'object') {
-    suites.push(...toArray((doc.testsuites as Node).testsuite as Node | Node[]));
+    const ts = doc.testsuites as Node;
+    suites.push(...toArray(ts.testsuite as Node | Node[]));
+    // Some reporters (e.g. node --test) emit <testcase> directly under <testsuites>.
+    const direct = toArray(ts.testcase as Node | Node[]);
+    if (direct.length > 0) suites.push({ testcase: direct, '@_name': attr(ts, 'name'), '@_file': attr(ts, 'file') } as Node);
   } else if (doc.testsuite) {
     suites.push(...toArray(doc.testsuite as Node | Node[]));
   }
