@@ -352,3 +352,28 @@ describe.skipIf(!hasPytest)('runCheck integration (pytest)', () => {
     expect(res.exitCode).toBe(1);
   }, 90000);
 });
+
+describe('runCheck integration (node --test)', () => {
+  const nodeTestCmd = `${process.execPath} --test`;
+
+  it('PROVEN: node --test case fails on base and passes on head', async () => {
+    const dir = fixture(
+      { 'src/cart.js': 'export function total(qty) { return qty * 100; }\n' },
+      {
+        'src/cart.js': 'export function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; }\n',
+        'test/cart.test.mjs': [
+          "import test from 'node:test';",
+          "import assert from 'node:assert/strict';",
+          "import { total } from '../src/cart.js';",
+          "test('discounts two or more', () => { assert.equal(total(2), 180); });",
+          '',
+        ].join('\n'),
+      },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', testCmd: nodeTestCmd, timeoutMs: 60000 });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+    expect(res.cases).toHaveLength(1);
+    expect(res.cases[0]).toMatchObject({ file: 'test/cart.test.mjs', name: 'discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN' });
+  }, 90000);
+});

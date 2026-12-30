@@ -485,6 +485,7 @@ var mochaAdapter = {
 
 // src/runners/pytest.ts
 import { readFile as readFile3 } from "node:fs/promises";
+import { existsSync as existsSync3, realpathSync as realpathSync2 } from "node:fs";
 import { isAbsolute as isAbsolute2, relative as relative2, resolve as resolve2 } from "node:path";
 
 // node_modules/fast-xml-parser/src/util.js
@@ -4708,8 +4709,20 @@ function deriveFile(className, name) {
   return fromDottedName(name);
 }
 function resolveFilePath(fileAttr, repoDir) {
-  if (!isAbsolute2(fileAttr)) return fileAttr.replace(/\\/g, "/");
-  return relative2(repoDir, resolve2(fileAttr)).replace(/\\/g, "/");
+  const norm = fileAttr.replace(/\\/g, "/");
+  if (!isAbsolute2(fileAttr)) return norm;
+  const abs = resolve2(fileAttr);
+  let rel = relative2(repoDir, abs);
+  if (rel.startsWith("..")) {
+    try {
+      const realRepo = realpathSync2(repoDir);
+      const realAbs = existsSync3(abs) ? realpathSync2(abs) : abs;
+      const realRel = relative2(realRepo, realAbs);
+      if (!realRel.startsWith("..")) rel = realRel;
+    } catch {
+    }
+  }
+  return rel.replace(/\\/g, "/");
 }
 function parsePytestJunit(xml, repoDir) {
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
@@ -4767,9 +4780,9 @@ import { readFile as readFile4 } from "node:fs/promises";
 var nodeTestAdapter = {
   id: "node-test",
   buildArgs: (testFiles, reportPath) => [
-    ...testFiles,
     "--test-reporter=junit",
-    `--test-reporter-destination=${reportPath}`
+    `--test-reporter-destination=${reportPath}`,
+    ...testFiles
   ],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir),
   noReport: ({ stderr, stdout, exitCode, testFiles }) => {
@@ -4790,7 +4803,7 @@ var adapters = {
 };
 
 // src/runners/detect.ts
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync4 } from "node:fs";
 import { readFile as readFile5 } from "node:fs/promises";
 import { dirname as dirname2, join as join3 } from "node:path";
 function splitCommand(cmd) {
@@ -4851,9 +4864,9 @@ function parentDir(dir) {
 function packagePrefix(repoDir, runDir) {
   for (let dir = runDir; dir !== null; dir = parentDir(dir)) {
     const base = join3(repoDir, dir);
-    if (existsSync3(join3(base, "pnpm-lock.yaml"))) return "pnpm exec";
-    if (existsSync3(join3(base, "yarn.lock"))) return "yarn";
-    if (existsSync3(join3(base, "bun.lock")) || existsSync3(join3(base, "bun.lockb"))) return "bunx";
+    if (existsSync4(join3(base, "pnpm-lock.yaml"))) return "pnpm exec";
+    if (existsSync4(join3(base, "yarn.lock"))) return "yarn";
+    if (existsSync4(join3(base, "bun.lock")) || existsSync4(join3(base, "bun.lockb"))) return "bunx";
   }
   return "npx";
 }
@@ -4947,7 +4960,7 @@ function aggregateVerdict(statuses, opts) {
 
 // src/exec.ts
 import { spawn } from "node:child_process";
-import { existsSync as existsSync4 } from "node:fs";
+import { existsSync as existsSync5 } from "node:fs";
 function emptyReport() {
   return { cases: [], fileErrors: [] };
 }
@@ -5022,7 +5035,7 @@ function runTests(opts) {
     child.on("close", (code) => {
       active.delete(child);
       if (settled) return;
-      if (!existsSync4(opts.reportPath)) {
+      if (!existsSync5(opts.reportPath)) {
         const fallback = opts.adapter.noReport?.({
           stderr,
           stdout,

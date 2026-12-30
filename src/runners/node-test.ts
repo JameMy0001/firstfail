@@ -7,9 +7,9 @@ import { parsePytestJunit } from './pytest.js';
 export const nodeTestAdapter: RunnerAdapter = {
   id: 'node-test',
   buildArgs: (testFiles, reportPath) => [
-    ...testFiles,
     '--test-reporter=junit',
     `--test-reporter-destination=${reportPath}`,
+    ...testFiles,
   ],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir),
   noReport: ({ stderr, stdout, exitCode, testFiles }) => {

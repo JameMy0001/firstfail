@@ -255,9 +255,9 @@ describe('detect', () => {
   it('builds node --test args with junit reporter', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     expect(nodeTestAdapter.buildArgs(['test/a.test.mjs'], '/tmp/r.xml')).toEqual([
-      'test/a.test.mjs',
       '--test-reporter=junit',
       '--test-reporter-destination=/tmp/r.xml',
+      'test/a.test.mjs',
     ]);
   });
 

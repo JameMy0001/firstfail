@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { existsSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { XMLParser } from 'fast-xml-parser';
 import type { CaseResult, FileError, RunnerReport } from '../types.js';
@@ -46,8 +47,19 @@ function deriveFile(className: string, name: string): string {
 }
 
 function resolveFilePath(fileAttr: string, repoDir: string): string {
-  if (!isAbsolute(fileAttr)) return fileAttr.replace(/\\/g, '/');
-  return relative(repoDir, resolve(fileAttr)).replace(/\\/g, '/');
+  const norm = fileAttr.replace(/\\/g, '/');
+  if (!isAbsolute(fileAttr)) return norm;
+  const abs = resolve(fileAttr);
+  let rel = relative(repoDir, abs);
+  if (rel.startsWith('..')) {
+    try {
+      const realRepo = realpathSync(repoDir);
+      const realAbs = existsSync(abs) ? realpathSync(abs) : abs;
+      const realRel = relative(realRepo, realAbs);
+      if (!realRel.startsWith('..')) rel = realRel;
+    } catch { /* keep original */ }
+  }
+  return rel.replace(/\\/g, '/');
 }
 
 export function parsePytestJunit(xml: string, repoDir: string): RunnerReport {
