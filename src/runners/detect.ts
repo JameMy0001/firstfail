@@ -33,7 +33,11 @@ export function splitCommand(cmd: string): string[] {
 export function runnerFromCommand(cmd: string): RunnerId | null {
   const lower = cmd.toLowerCase();
   const rawTokens = splitCommand(lower);
-  const tokens = rawTokens.map((t) => t.replace(/\\/g, '/').split('/').pop() ?? t);
+  // Ignore env-assignment tokens (FOO=bar) so path-valued env vars don't get
+  // misidentified as runner executables (e.g. PATH=/usr/bin/node --test).
+  const tokens = rawTokens
+    .filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t))
+    .map((t) => t.replace(/\\/g, '/').split('/').pop() ?? t);
   const nodeIdx = tokens.findIndex((t) => /^(?:node|nodejs)(?:[-_]?\d[\w.]*)?(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t));
   if (nodeIdx >= 0) {
     const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === '--test' || t.startsWith('--test=')));

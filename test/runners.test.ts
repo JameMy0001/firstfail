@@ -292,6 +292,9 @@ describe('detect', () => {
     expect(runnerFromCommand('node --test-coverage-lines 80 --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --env-file .env --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --env-file-if-exists .env.local --test test/foo.mjs')).toBe('node-test');
+    // env-assignment token whose basename looks like a runner must not be misdetected
+    expect(runnerFromCommand('PATH=/usr/bin/node --test test/foo.mjs')).toBeNull();
+    expect(runnerFromCommand('TOOL=/opt/vitest something')).toBeNull();
   });
 
   it('recognizes node --test commands', () => {
