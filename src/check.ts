@@ -108,7 +108,11 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     if (testCmdArg) {
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
-        const wrapper = /^(?:npm|pnpm|yarn|make|just)(?:\s|$)|^bun\s+run(?:-script)?(?:\s|$)/.test(testCmdArg.trim());
+        const tokens = testCmdArg.trim().split(/\s+/).filter(Boolean);
+        let envPrefix = 0;
+        while (envPrefix < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[envPrefix])) envPrefix++;
+        const cmdForWrapper = tokens.slice(envPrefix).join(' ');
+        const wrapper = /^(?:npm|pnpm|yarn|make|just)(?:\s|$)|^bun\s+run(?:-script)?(?:\s|$)/.test(cmdForWrapper);
         if (wrapper) {
           return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
         }
