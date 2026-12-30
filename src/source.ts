@@ -55,16 +55,15 @@ export function callEndLine(lines: string[], startIdx: number): number {
       const top = template[template.length - 1];
       if (top?.kind === 'template') {
         if (ch === '\\') { i++; continue; }
-        if (ch === '`') { template.pop(); prevSig = ch; prevWord = ''; word = ''; i++; continue; }
+        if (ch === '`') { template.pop(); prevSig = ch; prevWord = ''; word = ''; continue; }
         if (ch === '$' && next === '{') {
           template.push({ kind: 'interpolation', depth: 1 });
-          i += 2;
+          i++;
           prevSig = '';
           prevWord = '';
           word = '';
           continue;
         }
-        i++;
         continue;
       }
 
@@ -92,7 +91,6 @@ export function callEndLine(lines: string[], startIdx: number): number {
           top.depth++;
           if (word) { prevWord = word; word = ''; }
           prevSig = ch;
-          i++;
           continue;
         }
         if (ch === '}') {
@@ -100,7 +98,6 @@ export function callEndLine(lines: string[], startIdx: number): number {
           else top.depth--;
           if (word) { prevWord = word; word = ''; }
           prevSig = ch;
-          i++;
           continue;
         }
       }

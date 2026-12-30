@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { findTestBlocks, findDynamicDeclarations, identifyChangedCases } from '../src/changed.js';
+import { callEndLine } from '../src/source.js';
 import type { RunnerReport } from '../src/types.js';
 
 const jsFile = [
@@ -991,6 +992,18 @@ describe('identifyChangedCases', () => {
     expect(findTestBlocks('test/x.test.ts', content, 'vitest')).toEqual([
       { name: 'd a', startLine: 3, endLine: 3 },
     ]);
+  });
+
+  it('callEndLine does not skip characters around spaced template interpolations', () => {
+    const lines = [
+      "describe('d', () => {",
+      '  const x = `  ${b}  `;',
+      '});',
+      '',
+      '',
+      '',
+    ];
+    expect(callEndLine(lines, 0)).toBe(2);
   });
 
   it("finds JS test blocks with escaped quotes in names", () => {

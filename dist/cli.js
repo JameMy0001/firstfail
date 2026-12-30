@@ -263,18 +263,16 @@ function callEndLine(lines, startIdx) {
           prevSig = ch;
           prevWord = "";
           word = "";
-          i++;
           continue;
         }
         if (ch === "$" && next === "{") {
           template.push({ kind: "interpolation", depth: 1 });
-          i += 2;
+          i++;
           prevSig = "";
           prevWord = "";
           word = "";
           continue;
         }
-        i++;
         continue;
       }
       if (inString) {
@@ -325,7 +323,6 @@ function callEndLine(lines, startIdx) {
             word = "";
           }
           prevSig = ch;
-          i++;
           continue;
         }
         if (ch === "}") {
@@ -336,7 +333,6 @@ function callEndLine(lines, startIdx) {
             word = "";
           }
           prevSig = ch;
-          i++;
           continue;
         }
       }
