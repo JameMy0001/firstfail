@@ -272,6 +272,7 @@ describe('detect', () => {
     expect(runnerFromCommand('node --test-concurrency 2 --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-skip-pattern "slow" --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-timeout 5000 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-global-setup ./setup.mjs --test test/foo.mjs')).toBe('node-test');
   });
 
   it('recognizes node --test commands', () => {
