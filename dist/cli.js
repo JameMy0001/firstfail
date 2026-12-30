@@ -275,7 +275,7 @@ function hookFailureLine(content, failureMessage, file) {
 }
 
 // src/changed.ts
-var JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step)\b)|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+var JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 var JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
@@ -372,7 +372,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step)\b)|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();

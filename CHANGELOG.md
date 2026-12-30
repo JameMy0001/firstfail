@@ -36,6 +36,7 @@ All notable changes to this project are documented here.
 - Flag JS/TS object-literal test names (e.g. `test({ name: 'foo' }, ...)`) as dynamic/ambiguous instead of silently ignoring them.
 - Avoid false dynamic-declaration warnings for hook/step calls like `test.beforeEach(...)` / `test.step(...)` (prevents unnecessary ambiguous results when hook lines change).
 - Avoid false dynamic-declaration warnings for Playwright config/utility calls like `test.describe.configure(...)`, `test.use(...)`, and `test.setTimeout(...)`.
+- Avoid treating named hook calls like `test.beforeEach('setup', ...)` / `test.afterAll('cleanup', ...)` as test-case blocks (prevents false changed-test attribution).
 - Detect JS/TS test declarations when a `/* ... */` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when the opener line contains a `/* ... */` block comment and the test name is on the next line.
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.

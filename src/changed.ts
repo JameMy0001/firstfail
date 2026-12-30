@@ -4,7 +4,7 @@ import { callEndLine, indentOf, stripLine } from './source.js';
 export interface TestBlock { name: string; startLine: number; endLine: number }
 export interface ChangedCase { file: string; name: string }
 
-const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step)\b)|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
@@ -97,7 +97,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step)\b)|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DECL.exec(lines[i] + ' ' + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();

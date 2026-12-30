@@ -653,4 +653,29 @@ describe('identifyChangedCases', () => {
     expect(result.ambiguous).toEqual([]);
     expect(result.cases.map((c) => c.name)).toEqual(['d works']);
   });
+
+  it('does not treat named hook calls as test blocks', () => {
+    const content = [
+      "describe('d', () => {",
+      "  test.beforeEach('setup', () => { doSetup(); });",
+      "  test.afterAll('cleanup', () => { cleanup(); });",
+      "  it('works', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    const blocks = findTestBlocks('test/x.test.ts', content, 'vitest').map((b) => b.name);
+    expect(blocks).toEqual(['d works']);
+
+    const result = identifyChangedCases({
+      runner: 'vitest',
+      addedLines: new Map([['test/x.test.ts', new Set([2, 3])]]),
+      testFiles: [{ path: 'test/x.test.ts', status: 'modified' }],
+      headContents: new Map([['test/x.test.ts', content]]),
+      headReport: report(['d works'], 'test/x.test.ts'),
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name)).toEqual(['d works']);
+  });
 });
