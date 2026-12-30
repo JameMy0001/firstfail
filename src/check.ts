@@ -185,6 +185,15 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? '', testFiles: p.testFiles }));
     }
 
+    // Node 20/22's JUnit reporter omits the `file` attribute on test cases, so a
+    // multi-file run cannot attribute cases to files. Run each file separately;
+    // the adapter then knows every case belongs to that single file.
+    runs = runs.flatMap((r) =>
+      r.runner === 'node-test' && r.testFiles.length > 1
+        ? r.testFiles.map((f) => ({ ...r, testFiles: [f] }))
+        : [r],
+    );
+
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');
     const headDir = join(tempRoot, 'head');

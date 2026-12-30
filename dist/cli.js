@@ -5884,6 +5884,9 @@ async function runCheck(opts) {
       }
       runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? "", testFiles: p.testFiles }));
     }
+    runs = runs.flatMap(
+      (r) => r.runner === "node-test" && r.testFiles.length > 1 ? r.testFiles.map((f) => ({ ...r, testFiles: [f] })) : [r]
+    );
     const tempRoot = mkdtempSync(join4(tmpdir(), "firstfail-"));
     const baseDir = join4(tempRoot, "base");
     const headDir = join4(tempRoot, "head");

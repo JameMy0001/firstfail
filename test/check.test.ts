@@ -453,4 +453,28 @@ describe('runCheck integration (node --test)', () => {
       file: 'test/cart.test.mjs', name: 'cart discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN',
     });
   }, 90000);
+
+  it('PROVEN: multiple changed test files keep per-file attribution', async () => {
+    const testSource = (label: string, qty: number) => [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import { total } from '../src/cart.js';",
+      `test('${label}', () => { assert.equal(total(${qty}), ${qty * 90}); });`,
+      '',
+    ].join('\n');
+    const dir = fixture(
+      { 'src/cart.js': 'export function total(qty) { return qty * 100; }\n' },
+      {
+        'src/cart.js': 'export function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; }\n',
+        'test/a.test.mjs': testSource('first case', 2),
+        'test/b.test.mjs': testSource('second case', 3),
+      },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', testCmd: nodeTestCmd, timeoutMs: 60000 });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases.map((c) => [c.file, c.name, c.status])).toEqual([
+      ['test/a.test.mjs', 'first case', 'PROVEN'],
+      ['test/b.test.mjs', 'second case', 'PROVEN'],
+    ]);
+  }, 90000);
 });
