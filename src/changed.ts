@@ -223,10 +223,13 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
     const joined2 = next2 ? line + ' ' + next2 : joined1;
     const joined3 = next3 ? line + ' ' + next3 : joined2;
     const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(line);
+    const nameLine = (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) ? ((next2 === '' || next2.startsWith('//') || next2.startsWith('/*')) ? next3 : next2) : next1;
+    const unclosedTemplateName = openerOnly && nameLine.startsWith('`') && !nameLine.slice(1).includes('`');
     const isDynamic = DYNAMIC.test(stripLine(line))
       || DYNAMIC_NAME.test(line)
       || COMPUTED_NAME.test(line)
       || CONCAT_NAME.test(line)
+      || unclosedTemplateName
       || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || DYNAMIC_NAME.test(joined3) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || COMPUTED_NAME.test(joined3) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2) || CONCAT_NAME.test(joined3)));
     if (!isDynamic) continue;
     const startLine = i + 1;

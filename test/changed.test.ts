@@ -856,4 +856,19 @@ describe('identifyChangedCases', () => {
     const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');
     expect(blocks.map((b) => b.name)).toEqual(["d it's ok"]);
   });
+
+  it('flags multiline template literal test names without interpolation as dynamic', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it(",
+      "    `multi",
+      "line name`,",
+      "    () => {",
+      "      expect(1).toBe(1);",
+      "    }",
+      "  );",
+      "});",
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([3, 4]), content).length).toBeGreaterThan(0);
+  });
 });

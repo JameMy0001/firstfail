@@ -3,6 +3,8 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+
+- Flag JS/TS test declarations whose name is a multiline template literal without a closing backtick on the same line as dynamic/ambiguous, preventing silent misses during changed-test detection.
 - Unescape JS/TS test and describe names when detecting changed test blocks, so escaped quotes (e.g. `it('it\\'s ok', ...)`) are matched correctly.
 - Ignore JS/TS test/describe declarations inside `/* ... */` block comments when detecting changed test blocks (prevents fake block matches from commented-out tests).
 
