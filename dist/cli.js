@@ -123,8 +123,15 @@ async function addedLines(cwd, baseSha, headSha) {
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
   const map = /* @__PURE__ */ new Map();
   let current = null;
+  let expectHeader = false;
   for (const line of res.stdout.split("\n")) {
-    if (line.startsWith("+++ ")) {
+    if (line.startsWith("diff --git ")) {
+      expectHeader = true;
+      current = null;
+      continue;
+    }
+    if (expectHeader && line.startsWith("+++ ")) {
+      expectHeader = false;
       const parsed = unquoteGitPath(line.slice(4));
       if (parsed !== null && parsed.startsWith("b/")) {
         current = parsed.slice(2);
@@ -134,9 +141,10 @@ async function addedLines(cwd, baseSha, headSha) {
       }
       continue;
     }
-    if (!current) continue;
     const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (!m) continue;
+    expectHeader = false;
+    if (!current) continue;
     const start = Number(m[1]);
     const count = m[2] === void 0 ? 1 : Number(m[2]);
     for (let i = 0; i < count; i++) map.get(current).add(start + i);

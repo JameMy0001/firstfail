@@ -78,6 +78,14 @@ describe('git utilities', () => {
     const head = commitFiles(dir, { 'a.txt': 'a\nb\n' });
     expect((await addedLines(dir, base, head)).get('a.txt')).toEqual(new Set([2]));
   });
+  it('addedLines treats added content lines that look like file headers as content', async () => {
+    const baseContent = Array.from({ length: 12 }, (_, i) => `a${i + 1}`).join('\n') + '\n';
+    const headContent = ['a1', '++ foo', ...Array.from({ length: 11 }, (_, i) => `a${i + 2}`), 'zzz'].join('\n') + '\n';
+    const dir = createRepo({ 'a.txt': baseContent });
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    const head = commitFiles(dir, { 'a.txt': headContent });
+    expect((await addedLines(dir, base, head)).get('a.txt')).toEqual(new Set([2, 14]));
+  });
   it('reports all lines as added for a renamed file', async () => {
     const dir = createRepo({ 'test/old.test.js': "it('a', () => {});\n" });
     const base = gitOut(dir, ['rev-parse', 'HEAD']);
