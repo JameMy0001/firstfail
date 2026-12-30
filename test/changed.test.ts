@@ -465,4 +465,18 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('treats test.describe as a describe scope, not a test case', () => {
+    const content = [
+      "test.describe('group', () => {",
+      "  test('works', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'group works', startLine: 2, endLine: 4 },
+    ]);
+  });
+
 });
