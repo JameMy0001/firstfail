@@ -24,6 +24,7 @@ All notable changes to this project are documented here.
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when a `//` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when an inline block comment appears before the test name (e.g. `it(/* name */ '...')`).
+- Ignore `/* ... */` block comments when scanning JS/TS test block boundaries, preventing paren characters inside comments from swallowing following tests.
 
 ## 0.2.0 - 2026-12-30
 

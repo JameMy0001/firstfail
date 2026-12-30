@@ -161,14 +161,53 @@ function indentOf(line) {
 function callEndLine(lines, startIdx) {
   let depth = 0;
   let opened = false;
+  let inBlock = false;
+  let inString = null;
+  let escape = false;
   for (let j = startIdx; j < lines.length; j++) {
-    for (const ch of stripLine(lines[j])) {
+    const line = lines[j];
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      const next = line[i + 1];
+      if (inBlock) {
+        if (ch === "*" && next === "/") {
+          inBlock = false;
+          i++;
+        }
+        continue;
+      }
+      if (inString) {
+        if (escape) {
+          escape = false;
+          continue;
+        }
+        if (ch === "\\") {
+          escape = true;
+          continue;
+        }
+        if (ch === inString) inString = null;
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        inBlock = true;
+        i++;
+        continue;
+      }
+      if (ch === "/" && next === "/") break;
+      if (ch === "'" || ch === '"' || ch === "`") {
+        inString = ch;
+        continue;
+      }
       if (ch === "(") {
         depth++;
         opened = true;
       } else if (ch === ")") {
         depth--;
       }
+    }
+    if (inString !== "`") {
+      inString = null;
+      escape = false;
     }
     if (opened && depth <= 0) return j;
   }

@@ -373,4 +373,22 @@ describe('identifyChangedCases', () => {
     expect(msgs[0]).toContain('line 1');
   });
 
+  it('keeps JS block boundaries when a block comment contains parens', () => {
+    const content = `describe('d', () => {
+  it('a', () => {
+    /* ( */
+    expect(1).toBe(1);
+  });
+
+  it('b', () => {
+    expect(2).toBe(2);
+  });
+});
+`;
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd a', startLine: 2, endLine: 5 },
+      { name: 'd b', startLine: 7, endLine: 9 },
+    ]);
+  });
+
 });
