@@ -5479,9 +5479,11 @@ async function runCheck(opts) {
     const testPaths = testFiles.map((f) => f.path);
     let runs;
     if (testCmdArg) {
-      const shellOp = splitCommand(testCmdArg).find((t) => t === "&&" || t === "||" || t === "|" || t === "|&" || t === ";");
+      const shellOp = splitCommand(testCmdArg).find(
+        (t) => t === "&&" || t === "||" || t === "|" || t === "|&" || t === ";" || t === ">" || t === ">>" || t === "<" || t === "<<" || /^[0-9]+>>?$/.test(t) || /^&>>?$/.test(t) || /^\d*>&\d+$/.test(t) || /^\d*<>/.test(t)
+      );
       if (shellOp) {
-        return fail(`unsupported test command "${testCmdArg}" (shell operators like "${shellOp}" are not supported; pass a single runner command)`);
+        return fail(`unsupported test command "${testCmdArg}" (shell operators/redirections like "${shellOp}" are not supported; pass a single runner command)`);
       }
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {

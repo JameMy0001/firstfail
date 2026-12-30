@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Also reject shell redirection tokens (`>`, `2>&1`, etc.) in `--test-cmd` as unsupported shell syntax.
 - Ignore leading env-assignment tokens during runner command detection so path-valued env vars (for example `PATH=/usr/bin/node --test`) are not misidentified as runner executables.
 - Reject `--test-cmd` values containing shell operators (`&&`, `||`, `|`, `;`) with a clear error instead of mis-detecting/running them as a single runner command.
 - Treat `--disable-warning` / `--disable-warnings` as value-taking node flags when detecting `node --test` commands (prevents false script-mode rejection when warning type values appear before `--test`).
