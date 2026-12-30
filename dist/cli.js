@@ -5512,6 +5512,11 @@ async function runCheck(opts) {
         if (wrapper) {
           return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
         }
+        const nodeLike = tokens.some((t) => /^(?:node|nodejs)(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t.replace(/\\/g, "/").split("/").pop() ?? t));
+        const hasTestFlag = tokens.some((t) => t === "--test" || t.startsWith("--test="));
+        if (nodeLike && hasTestFlag) {
+          return fail(`unsupported test command "${testCmdArg}" (to use the node test runner, pass \`node --test ...\` directly; \`--test\` as a script argument is not supported as a firstfail runner command)`);
+        }
         return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest, or node --test)`);
       }
       runs = [{ runner, command: testCmdArg, cwd: "", testFiles: testPaths }];

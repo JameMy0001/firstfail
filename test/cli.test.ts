@@ -132,6 +132,22 @@ describe('CLI', () => {
     });
   });
 
+  it('explains node script commands that include --test', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node script.js --test', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch('pass `node --test ...` directly');
+  });
+
   it('reports mixed Python/JS changed test files clearly', () => {
     const dir = createRepo({
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
