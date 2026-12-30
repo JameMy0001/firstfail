@@ -250,6 +250,7 @@ describe('detect', () => {
     expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');
     expect(runnerFromCommand('node --loader tsx --test')).toBe('node-test');
     expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
+    expect(runnerFromCommand('node.exe --test test/foo.test.mjs')).toBe('node-test');
   });
 
   it('does not confuse node --test with runner names inside file paths', () => {
