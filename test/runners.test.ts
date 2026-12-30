@@ -191,6 +191,23 @@ describe('mocha adapter', () => {
     expect(report.cases[0].outcome.message).toBe('1 !== 2');
     expect(report.fileErrors).toEqual([{ file: 'test/boot.test.js', message: 'boot "before all" hook: setup exploded' }]);
   });
+  it('preserves duplicate test titles instead of dropping later cases', async () => {
+    const { parseMochaReport } = await import('../src/runners/mocha.js');
+    const report = parseMochaReport(JSON.stringify({
+      tests: [
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: {} },
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: { message: 'boom' } },
+      ],
+      pending: [],
+      failures: [
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: { message: 'boom' } },
+      ],
+    }), '/repo');
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.js', 'cart same', 'PASS'],
+      ['test/cart.test.js', 'cart same', 'RED'],
+    ]);
+  });
   it('maps a missing report after a load error to file errors', async () => {
     const { mochaAdapter } = await import('../src/runners/mocha.js');
     const fallback = mochaAdapter.noReport?.({

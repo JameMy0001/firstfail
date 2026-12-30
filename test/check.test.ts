@@ -295,6 +295,18 @@ describe('runCheck integration (mocha)', () => {
   }, 120000);
 });
 
+describe('runCheck integration (mocha duplicate tests)', () => {
+  const mochaPkg = { type: 'module', devDependencies: { mocha: '^12.0.0' } };
+  it('ERROR instead of false PROVEN when duplicate mocha titles hide a failing changed test', async () => {
+    const dup = "import { describe, it } from 'mocha';\nimport assert from 'node:assert/strict';\nimport { total } from '../src/cart.js';\ndescribe('cart', () => {\n  it('same', () => {\n    assert.equal(total(2), 180);\n  });\n  it('same', () => {\n    assert.equal(total(2), 200);\n  });\n});\n";
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': dup }, mochaPkg);
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', timeoutMs: 60000 });
+    expect(res.verdict).toBe('ERROR');
+    expect(res.exitCode).toBe(2);
+    expect(res.reason).toContain('duplicate');
+  }, 120000);
+});
+
 describe('runCheck integration (monorepo)', () => {
   it('detects and runs a runner declared in a workspace package', async () => {
     const dir = fixture(

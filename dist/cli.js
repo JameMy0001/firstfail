@@ -884,7 +884,7 @@ function parseMochaReport(jsonText, repoDir) {
   const data = JSON.parse(jsonText);
   const cases = [];
   const fileErrors = [];
-  const seen = /* @__PURE__ */ new Set();
+  const seenHooks = /* @__PURE__ */ new Set();
   const pending = new Set(
     (data.pending ?? []).map((p) => `${relPath(p.file ?? "", repoDir)}\0${p.fullTitle ?? p.title ?? ""}`)
   );
@@ -899,8 +899,8 @@ function parseMochaReport(jsonText, repoDir) {
     if (subject !== void 0 && subject !== "") {
       const name = suite ? `${suite} ${subject}` : subject;
       const key = `${file}\0${name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seenHooks.has(key)) continue;
+      seenHooks.add(key);
       cases.push({ file, name, outcome: { kind: "LOAD_ERROR", message } });
     } else if (!fileErrors.some((e) => e.file === file)) {
       fileErrors.push({ file, message: `${full}: ${message}` });
@@ -910,8 +910,6 @@ function parseMochaReport(jsonText, repoDir) {
     const file = relPath(t.file ?? "", repoDir);
     const name = t.fullTitle ?? t.title ?? "";
     const key = `${file}\0${name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     if (errText(t.err) !== "") {
       cases.push({ file, name, outcome: { kind: "RED", message: errText(t.err) } });
     } else if (pending.has(key)) {
