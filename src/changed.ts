@@ -81,7 +81,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
       if (open && i + 1 < lines.length) {
         m = JS_DESC.exec(lines[i] + ' ' + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
-        if (!m && (next1 === '' || next1.startsWith('//')) && i + 2 < lines.length) {
+        if (!m && (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && i + 2 < lines.length) {
           m = JS_DESC.exec(lines[i] + ' ' + lines[i + 2].trim());
         }
       }
@@ -96,7 +96,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
       if (open && i + 1 < lines.length) {
         m = JS_DECL.exec(lines[i] + ' ' + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
-        if (!m && (next1 === '' || next1.startsWith('//')) && i + 2 < lines.length) {
+        if (!m && (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && i + 2 < lines.length) {
           m = JS_DECL.exec(lines[i] + ' ' + lines[i + 2].trim());
         }
       }
