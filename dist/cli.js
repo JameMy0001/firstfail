@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 // src/check.ts
 import { mkdirSync as mkdirSync2, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname as dirname3, join as join4, relative as relative3 } from "node:path";
+import { dirname as dirname3, join as join4, relative as relative3, resolve as resolve3 } from "node:path";
 
 // src/git.ts
 import { execFile, execFileSync } from "node:child_process";
@@ -15,10 +15,10 @@ import { dirname, join } from "node:path";
 var ToolError = class extends Error {
 };
 function git(cwd, args) {
-  return new Promise((resolve3) => {
+  return new Promise((resolve4) => {
     execFile("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       const code = err ? typeof err.code === "number" ? err.code : 1 : 0;
-      resolve3({ stdout: stdout ?? "", stderr: stderr ?? "", code });
+      resolve4({ stdout: stdout ?? "", stderr: stderr ?? "", code });
     });
   });
 }
@@ -416,10 +416,12 @@ function findTestBlocks(filePath, content, runner) {
   }
   const describes = [];
   let inBlock = false;
+  let inTemplate = false;
   const stripped = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock);
+    const s = stripBlockComments(line, inBlock, inTemplate);
     inBlock = s.inBlock;
+    inTemplate = s.inTemplate;
     stripped.push(s.code);
   }
   for (let i = 0; i < lines.length; i++) {
@@ -472,10 +474,12 @@ function findDescribeBlocks(_filePath, content, runner) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   let inBlock = false;
+  let inTemplate = false;
   const stripped = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock);
+    const s = stripBlockComments(line, inBlock, inTemplate);
     inBlock = s.inBlock;
+    inTemplate = s.inTemplate;
     stripped.push(s.code);
   }
   const describes = [];
@@ -500,9 +504,27 @@ function findDescribeBlocks(_filePath, content, runner) {
   }
   return describes;
 }
-function stripBlockComments(line, inBlock) {
+function stripBlockComments(line, inBlock, inTemplate = false) {
   let code = "";
   let i = 0;
+  if (inTemplate) {
+    let closed = false;
+    while (i < line.length) {
+      const ch = line[i];
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      i++;
+      if (ch === "`") {
+        closed = true;
+        break;
+      }
+    }
+    if (!closed) return { code, inBlock, inTemplate: true };
+    code += "`";
+    inTemplate = false;
+  }
   while (i < line.length) {
     const ch = line[i];
     const next = line[i + 1];
@@ -525,6 +547,7 @@ function stripBlockComments(line, inBlock) {
       const q = ch;
       code += ch;
       i++;
+      let closed = false;
       while (i < line.length) {
         const c = line[i];
         code += c;
@@ -536,30 +559,41 @@ function stripBlockComments(line, inBlock) {
           }
           continue;
         }
-        if (c === q) break;
+        if (c === q) {
+          closed = true;
+          break;
+        }
       }
+      if (q === "`" && !closed) inTemplate = true;
       continue;
     }
     code += ch;
     i++;
   }
-  return { code, inBlock };
+  return { code, inBlock, inTemplate };
 }
 function findDynamicDeclarations(runner, added, content) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   const msgs = [];
   let inBlock = false;
+  let inTemplate = false;
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? "";
-    const stripped = stripBlockComments(raw, inBlock);
+    const stripped = stripBlockComments(raw, inBlock, inTemplate);
     inBlock = stripped.inBlock;
+    inTemplate = stripped.inTemplate;
     const line = stripped.code;
     const nextStripped = (j) => {
       if (j >= lines.length) return "";
       let b = inBlock;
-      for (let k = i + 1; k < j; k++) b = stripBlockComments(lines[k] ?? "", b).inBlock;
-      return stripBlockComments(lines[j] ?? "", b).code.trim();
+      let t = inTemplate;
+      for (let k = i + 1; k < j; k++) {
+        const st = stripBlockComments(lines[k] ?? "", b, t);
+        b = st.inBlock;
+        t = st.inTemplate;
+      }
+      return stripBlockComments(lines[j] ?? "", b, t).code.trim();
     };
     const next1 = nextStripped(i + 1);
     const next2 = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? nextStripped(i + 2) : "";
@@ -5103,7 +5137,14 @@ var nodeTestAdapter = {
     `--test-reporter-destination=${reportPath}`,
     ...testFiles
   ],
-  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir),
+  parseReport: async (reportPath, repoDir, testFiles) => {
+    const report = parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir);
+    if (testFiles && testFiles.length === 1) {
+      const only = testFiles[0];
+      report.cases = report.cases.map((c) => ({ ...c, file: only }));
+    }
+    return report;
+  },
   noReport: ({ stderr, stdout, exitCode, testFiles }) => {
     if (exitCode === 0) return null;
     const detail = stderr.trim() || (stdout ?? "").trim();
@@ -5337,7 +5378,7 @@ function killActiveChildren() {
 }
 function runTests(opts) {
   const timeoutMs = opts.timeoutMs ?? 3e5;
-  return new Promise((resolve3) => {
+  return new Promise((resolve4) => {
     let settled = false;
     let timer;
     let stderr = "";
@@ -5346,7 +5387,7 @@ function runTests(opts) {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      resolve3(r);
+      resolve4(r);
     };
     let argv;
     try {
@@ -5415,7 +5456,7 @@ function runTests(opts) {
           });
           return;
         }
-        opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
+        opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd, opts.reportTestFiles ?? opts.testFiles).then(
           (report) => done({ report }),
           (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` })
         );
@@ -5466,7 +5507,7 @@ function reasonFor(cases) {
   return `${cases.length} changed test(s): ${parts.join(", ")}`;
 }
 async function runCheck(opts) {
-  const cwd = opts.cwd.trim() || opts.cwd;
+  const cwd = resolve3(opts.cwd.trim() || opts.cwd);
   const baseArg = opts.base?.trim() || void 0;
   const headArg = opts.head?.trim() || void 0;
   const testCmdArg = opts.testCmd?.trim() || void 0;

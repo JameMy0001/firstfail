@@ -3,6 +3,9 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Ignore JS test-like declarations inside multi-line template literals when scanning test blocks (prevents false "cannot match changed test" errors on files that embed code samples in tests).
+- Attribute `node --test` JUnit cases to the only test file when the reporter omits the `file` attribute (Node 22), fixing `node --test` runs on Node 22.
+- Resolve relative `--cwd` values to an absolute path so `node_modules`/virtualenv symlinks in temp worktrees are valid.
 - Detect shell operators/redirections in `--test-cmd` even without surrounding spaces (for example `vitest run|cat`, `vitest run>out.txt`, `2>/dev/null`), ignoring quoted values like `--test-name-pattern "foo|bar"`.
 - Treat `node -- ...` option terminator correctly in runner detection so `node -- --test` / `node -- script.mjs --test` are not misdetected as the `node --test` runner.
 - Reject multiline `--test-cmd` values with a clear single-line command error.
