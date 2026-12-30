@@ -110,9 +110,10 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
           done({ report: fallback });
           return;
         }
+        const detail = stderr.trim() || stdout.trim();
         done({
           report: emptyReport(),
-          infraError: `test runner exited with code ${code} without writing a report${stderr.trim() ? `: ${stderr.trim()}` : ''}`,
+          infraError: `test runner exited with code ${code} without writing a report${detail ? `: ${detail}` : ''}`,
         });
         return;
       }

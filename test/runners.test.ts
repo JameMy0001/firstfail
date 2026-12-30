@@ -301,3 +301,23 @@ describe('detect', () => {
     expect(await detectRunner(dir, ['test/a.test.ts', 'tests/test_b.py'])).toBeNull();
   });
 });
+
+describe('runTests infra errors', () => {
+  it('includes stdout in infra error when no report is written', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'firstfail-exec-'));
+    writeFileSync(join(dir, 'boom.mjs'), "console.log('boom-out'); process.exit(2);\n");
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} boom.mjs`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: [],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.infraError).toContain('without writing a report');
+    expect(result.infraError).toContain('boom-out');
+    expect(result.report.cases).toEqual([]);
+  });
+});
