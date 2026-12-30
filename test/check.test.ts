@@ -160,13 +160,18 @@ describe('runCheck integration (vitest)', () => {
 
   it('rejects make/bun/pnpm/yarn wrapper --test-cmd with a runner-specific message', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
-    for (const cmd of ['make test', 'bun test', 'pnpm test', 'yarn test']) {
+    for (const cmd of ['make test', 'bun run test', 'pnpm test', 'yarn test']) {
       const res = await runCheck({ ...opts(dir), testCmd: cmd });
       expect(res).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
       expect(res.reason).toContain(`unsupported test command "${cmd}"`);
       expect(res.reason).toContain('pass the runner itself');
       expect(res.reason).toContain('wrapper scripts like npm test are not supported');
     }
+    // `bun test` is bun's built-in test runner (not a package-script wrapper) — do not mislabel it.
+    const bunTest = await runCheck({ ...opts(dir), testCmd: 'bun test' });
+    expect(bunTest).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
+    expect(bunTest.reason).toContain('unsupported test command "bun test"');
+    expect(bunTest.reason).not.toContain('wrapper scripts like npm test are not supported');
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);
 
