@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - When a JS/TS describe header changes, attribute only tests under the innermost changed describe (avoid over-including sibling describe tests).
+- When multiple JS/TS describe headers change in the same file, attribute tests for each changed describe scope (not just one).
 
 - Return a structured infra error (instead of throwing) when a runner adapter fails to build test arguments.
 - Attribute changed JS/TS describe declaration/header edits to the tests inside that describe scope (instead of reporting no changed test cases).

@@ -268,6 +268,30 @@ describe('identifyChangedCases', () => {
     });
     expect(res).toEqual({ cases: [{ file: 'test/cart.test.ts', name: 'outer inner1 a' }], ambiguous: [] });
   });
+  it('includes tests under each changed sibling describe name', () => {
+    const src = [
+      "describe('a', () => {",
+      "  it('one', () => { expect(1).toBe(1); });",
+      "});",
+      "describe('b', () => {",
+      "  it('two', () => { expect(1).toBe(1); });",
+      "});",
+    ].join('\n');
+    const res = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([1, 4])]]),
+      headContents: new Map([['test/cart.test.ts', src]]),
+      headReport: report(['a one', 'b two']),
+    });
+    expect(res).toEqual({
+      cases: [
+        { file: 'test/cart.test.ts', name: 'a one' },
+        { file: 'test/cart.test.ts', name: 'b two' },
+      ],
+      ambiguous: [],
+    });
+  });
   it('matches parametrized pytest names by prefix and qualified class methods', () => {
     const py = 'class TestB:\n    def test_same(self, n):\n        assert n > 0\n';
     const res = identifyChangedCases({

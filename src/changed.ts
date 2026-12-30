@@ -222,19 +222,19 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
     // edit is outside any test block but inside a describe, include its tests.
     if (input.runner !== 'pytest') {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
-      let best: { startLine: number; endLine: number } | undefined;
-      for (const desc of describes) {
-        const touchedDesc = [...added].some((ln) => ln >= desc.startLine && ln <= desc.endLine);
-        if (!touchedDesc) continue;
-        const touchedOutsideBlock = [...added].some(
-          (ln) => ln >= desc.startLine && ln <= desc.endLine && !blocks.some((b) => ln >= b.startLine && ln <= b.endLine),
-        );
-        if (!touchedOutsideBlock) continue;
-        if (!best || (desc.endLine - desc.startLine) < (best.endLine - best.startLine)) best = desc;
+      const targets = new Map<string, { startLine: number; endLine: number }>();
+      for (const ln of added) {
+        if (blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) continue;
+        let best: { startLine: number; endLine: number } | undefined;
+        for (const desc of describes) {
+          if (ln < desc.startLine || ln > desc.endLine) continue;
+          if (!best || (desc.endLine - desc.startLine) < (best.endLine - best.startLine)) best = desc;
+        }
+        if (best) targets.set(`${best.startLine}:${best.endLine}`, best);
       }
-      if (best) {
+      for (const target of targets.values()) {
         for (const block of blocks) {
-          if (block.startLine < best.startLine || block.endLine > best.endLine) continue;
+          if (block.startLine < target.startLine || block.endLine > target.endLine) continue;
           const matched = fileCases.filter((c) => c.name === block.name || c.name.startsWith(`${block.name}[`));
           if (matched.length === 0) {
             ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
