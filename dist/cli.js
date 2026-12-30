@@ -280,9 +280,9 @@ var JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describ
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 var DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
-var DYNAMIC_NAME = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
-var COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
-var CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
+var DYNAMIC_NAME = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
+var COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
+var CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;

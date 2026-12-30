@@ -9,11 +9,11 @@ const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.descr
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 const DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
-const DYNAMIC_NAME = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
+const DYNAMIC_NAME = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
 // test/describe call where the name arg is a non-literal expression (computed/variable)
-const COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
+const COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
 // test/describe call where the string-literal name is concatenated (dynamic at runtime)
-const CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
+const CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;
