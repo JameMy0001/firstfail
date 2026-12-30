@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Unescape JS/TS test and describe names when detecting changed test blocks, so escaped quotes (e.g. `it('it\\'s ok', ...)`) are matched correctly.
 - Ignore JS/TS test/describe declarations inside `/* ... */` block comments when detecting changed test blocks (prevents fake block matches from commented-out tests).
 
 - Avoid false dynamic-declaration warnings for JS/TS test-like syntax inside `/* ... */` block comments.

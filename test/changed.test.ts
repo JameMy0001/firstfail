@@ -850,4 +850,10 @@ describe('identifyChangedCases', () => {
     const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');
     expect(blocks.map((b) => b.name)).toEqual(['real real test']);
   });
+
+  it("finds JS test blocks with escaped quotes in names", () => {
+    const content = "describe('d', () => {\n  it('it\\'s ok', () => {\n    expect(1).toBe(1);\n  });\n});";
+    const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');
+    expect(blocks.map((b) => b.name)).toEqual(["d it's ok"]);
+  });
 });

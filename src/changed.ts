@@ -4,8 +4,25 @@ import { callEndLine, indentOf, stripLine } from './source.js';
 export interface TestBlock { name: string; startLine: number; endLine: number }
 export interface ChangedCase { file: string; name: string }
 
-const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.*?)\2/;
-const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.*?)\2/;
+function unescapeName(s: string): string {
+  return s.replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}|.)/g, (_m, esc: string) => {
+    if (esc === 'n') return '\n';
+    if (esc === 'r') return '\r';
+    if (esc === 't') return '\t';
+    if (esc === 'b') return '\b';
+    if (esc === 'f') return '\f';
+    if (esc === 'v') return '\v';
+    if (esc === '0') return '\0';
+    if (esc === '\\' || esc === "'" || esc === '"' || esc === '`') return esc;
+    if (esc[0] === 'x' || esc[0] === 'u') {
+      try { return String.fromCodePoint(parseInt(esc.startsWith('u{') ? esc.slice(2, -1) : esc.slice(1), 16)); } catch { return _m; }
+    }
+    return esc;
+  });
+}
+
+const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])((?:\\.|(?!\2).)*?)\2/;
+const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])((?:\\.|(?!\2).)*?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 const DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
@@ -96,7 +113,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
         }
       }
     }
-    if (m) describes.push({ title: m[3], startIdx: i, endIdx: callEndLine(lines, i) });
+    if (m) describes.push({ title: unescapeName(m[3]), startIdx: i, endIdx: callEndLine(lines, i) });
   }
   const blocks: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -118,7 +135,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
       .filter((d) => d.startIdx < i && i <= d.endIdx)
       .sort((a, b) => a.startIdx - b.startIdx)
       .map((d) => d.title);
-    const name = [...ancestors, m[3]].join(' ');
+    const name = [...ancestors, unescapeName(m[3])].join(' ');
     const startLine = i + 1;
     const endLine = trimEnd(lines, startLine, callEndLine(lines, i) + 1);
     blocks.push({ name, startLine, endLine });
@@ -147,7 +164,7 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
         }
       }
     }
-    if (m) describes.push({ name: m[3], startLine: i + 1, endLine: callEndLine(lines, i) + 1 });
+    if (m) describes.push({ name: unescapeName(m[3]), startLine: i + 1, endLine: callEndLine(lines, i) + 1 });
   }
   return describes;
 }
