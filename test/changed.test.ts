@@ -599,4 +599,27 @@ describe('identifyChangedCases', () => {
     expect(result.ambiguous).toEqual([]);
     expect(result.cases.map((c) => c.name)).toEqual(['d works']);
   });
+
+  it('does not flag Playwright config/use calls as dynamic test declarations', () => {
+    const content = [
+      "describe('d', () => {",
+      "  test.describe.configure({ mode: 'serial' });",
+      "  test.use({ viewport: { width: 100 } });",
+      "  test.setTimeout(5000);",
+      "  it('works', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    const result = identifyChangedCases({
+      runner: 'vitest',
+      addedLines: new Map([['test/x.test.ts', new Set([2, 3, 4])]]),
+      testFiles: [{ path: 'test/x.test.ts', status: 'modified' }],
+      headContents: new Map([['test/x.test.ts', content]]),
+      headReport: report(['d works'], 'test/x.test.ts'),
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name)).toEqual(['d works']);
+  });
 });
