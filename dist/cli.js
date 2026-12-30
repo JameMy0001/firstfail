@@ -5210,29 +5210,33 @@ function runTests(opts) {
     child.on("close", (code, signal) => {
       active.delete(child);
       if (settled) return;
-      if (!existsSync5(opts.reportPath)) {
-        const fallback = opts.adapter.noReport?.({
-          stderr,
-          stdout,
-          exitCode: code,
-          testFiles: opts.reportTestFiles ?? opts.testFiles
-        });
-        if (fallback) {
-          done({ report: fallback });
+      try {
+        if (!existsSync5(opts.reportPath)) {
+          const fallback = opts.adapter.noReport?.({
+            stderr,
+            stdout,
+            exitCode: code,
+            testFiles: opts.reportTestFiles ?? opts.testFiles
+          });
+          if (fallback) {
+            done({ report: fallback });
+            return;
+          }
+          const detail = stderr.trim() || stdout.trim();
+          const exit = code === null ? `signal ${signal ?? "unknown"}` : `code ${code}`;
+          done({
+            report: emptyReport(),
+            infraError: `test runner exited with ${exit} without writing a report${detail ? `: ${detail}` : ""}`
+          });
           return;
         }
-        const detail = stderr.trim() || stdout.trim();
-        const exit = code === null ? `signal ${signal ?? "unknown"}` : `code ${code}`;
-        done({
-          report: emptyReport(),
-          infraError: `test runner exited with ${exit} without writing a report${detail ? `: ${detail}` : ""}`
-        });
-        return;
+        opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
+          (report) => done({ report }),
+          (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` })
+        );
+      } catch (e) {
+        done({ report: emptyReport(), infraError: `runner post-processing failed: ${e instanceof Error ? e.message : String(e)}` });
       }
-      opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
-        (report) => done({ report }),
-        (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` })
-      );
     });
   });
 }

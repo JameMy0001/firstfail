@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { parseJsReport, vitestAdapter, jestAdapter } from '../src/runners/js.js';
 import { parsePytestJunit, pytestAdapter } from '../src/runners/pytest.js';
 import { splitCommand, runnerFromCommand, detectRunner } from '../src/runners/detect.js';
+import { runTests } from '../src/exec.js';
 
 const jsJson = JSON.stringify({
   testResults: [
@@ -349,6 +350,22 @@ describe('runTests infra errors', () => {
     rmSync(dir, { recursive: true, force: true });
     expect(result.infraError).toContain('without writing a report');
     expect(result.infraError).toContain('boom-out');
+    expect(result.report.cases).toEqual([]);
+  });
+
+  it('returns infra error when adapter noReport throws', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ff-noreport-throw-'));
+    const script = join(dir, 'boom.mjs');
+    writeFileSync(script, 'process.exit(2);\n');
+    const result = await runTests({
+      command: `${process.execPath} ${script}`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; }, noReport() { throw new Error('boom-noReport'); } } as any,
+      testFiles: ['test/a.test.ts'],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    expect(result.infraError).toContain('boom-noReport');
     expect(result.report.cases).toEqual([]);
   });
 
