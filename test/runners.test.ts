@@ -267,6 +267,11 @@ describe('detect', () => {
     expect(runnerFromCommand('nodejs.exe --test')).toBe('node-test');
   });
 
+  it('recognizes node --test with value-taking node flags before --test', () => {
+    expect(runnerFromCommand('node --test-shard 1/2 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-concurrency 2 --test test/foo.mjs')).toBe('node-test');
+  });
+
   it('recognizes node --test commands', () => {
     expect(runnerFromCommand('node --test')).toBe('node-test');
     expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');

@@ -38,7 +38,7 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
   if (nodeIdx >= 0) {
     const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === '--test' || t.startsWith('--test=')));
     if (testIdx > nodeIdx) {
-      const valueFlags = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader', '-c', '--conditions', '--input-type', '--es-module-specifier-resolution', '--experimental-specifier-resolution', '--test-reporter', '--test-reporter-destination', '--test-name-pattern', '--test-skip-pattern', '--test-concurrency', '--test-timeout', '--watch-path', '--cpu-prof-name', '--cpu-prof-dir', '--heap-prof-name', '--heap-prof-dir', '--report-filename', '--redirect-warnings', '--diagnostic-dir', '--env-file', '--env-file-if-exists']);
+      const valueFlags = new Set(['-r', '--require', '--import', '--loader', '--experimental-loader', '-c', '--conditions', '--input-type', '--es-module-specifier-resolution', '--experimental-specifier-resolution', '--test-reporter', '--test-reporter-destination', '--test-name-pattern', '--test-skip-pattern', '--test-shard', '--test-global-setup', '--test-concurrency', '--test-timeout', '--watch-path', '--cpu-prof-name', '--cpu-prof-dir', '--heap-prof-name', '--heap-prof-dir', '--report-filename', '--redirect-warnings', '--diagnostic-dir', '--env-file', '--env-file-if-exists']);
       let isScriptMode = false;
       for (let i = nodeIdx + 1; i < testIdx; i++) {
         const t = tokens[i] ?? '';

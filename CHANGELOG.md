@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Treat `--test-shard` and `--test-global-setup` as value-taking node flags when detecting `node --test` commands (prevents false script-mode rejection when these flags appear before `--test`).
+
 - Recognize Windows/shim node executable suffixes (for example `node.cmd --test`, `nodejs.exe --test`) when detecting `node --test` runner commands.
 
 - Recognize versioned pytest executable names like `pytest-3` / `pytest-3.12` when detecting the test runner (without misdetecting plugin names like `pytest-cov`).
