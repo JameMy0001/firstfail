@@ -15,7 +15,7 @@ import {
 import { isTestFile, isTestSupportFile } from './files.js';
 import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
-import { detectRunnerPlan, runnerFromCommand } from './runners/detect.js';
+import { detectRunnerPlan, runnerFromCommand, splitCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
@@ -106,6 +106,10 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     }
     let runs: PlannedRun[];
     if (testCmdArg) {
+      const shellOp = splitCommand(testCmdArg).find((t) => t === '&&' || t === '||' || t === '|' || t === '|&' || t === ';');
+      if (shellOp) {
+        return fail(`unsupported test command "${testCmdArg}" (shell operators like "${shellOp}" are not supported; pass a single runner command)`);
+      }
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
         const tokens = testCmdArg.trim().split(/\s+/).filter(Boolean);
