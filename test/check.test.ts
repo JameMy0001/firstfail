@@ -204,6 +204,16 @@ describe('runCheck integration (vitest)', () => {
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);
 
+  it('rejects --test-cmd with unbalanced quotes', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    for (const cmd of ['ava "foo', "ava 'foo"]) {
+      const res = await runCheck({ ...opts(dir), testCmd: cmd });
+      expect(res.verdict).toBe('ERROR');
+      expect(res.reason).toContain('unbalanced quote');
+    }
+    expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
+  }, 90000);
+
   it('does not treat escaped shell metacharacters as unsupported operators', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     for (const cmd of ['nope -k "a\\"|b"', 'nope -k a\\|b']) {

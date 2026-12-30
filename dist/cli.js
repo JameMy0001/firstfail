@@ -6000,6 +6000,31 @@ function findShellOperator(cmd) {
   }
   return null;
 }
+function findUnbalancedQuote(cmd) {
+  let quote = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "\\" && (next === '"' || next === "\\")) {
+        i++;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === "\\" && next !== void 0 && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+  }
+  return quote;
+}
 function reasonFor(cases) {
   if (cases.length === 0) return "no changed test cases";
   const counts = /* @__PURE__ */ new Map();
@@ -6046,6 +6071,10 @@ async function runCheck(opts) {
     if (testCmdArg) {
       if (/[\r\n]/.test(testCmdArg)) {
         return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
+      }
+      const unbalancedQuote = findUnbalancedQuote(testCmdArg);
+      if (unbalancedQuote) {
+        return fail(`unsupported test command "${testCmdArg}" (unbalanced quote (${unbalancedQuote === '"' ? "double" : "single"}); pass a single runner command)`);
       }
       const shellOp = findShellOperator(testCmdArg);
       if (shellOp) {

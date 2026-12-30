@@ -77,6 +77,31 @@ function findShellOperator(cmd: string): string | null {
   return null;
 }
 
+// Returns the quote character when a command string ends inside an unterminated
+// quote. Uses the same escape rules as splitCommand/findShellOperator.
+function findUnbalancedQuote(cmd: string): string | null {
+  let quote: string | null = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!;
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (next === '"' || next === '\\')) { i++; continue; }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === '\\' && next !== undefined && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+  }
+  return quote;
+}
+
 function reasonFor(cases: CaseVerdict[]): string {
   if (cases.length === 0) return 'no changed test cases';
   const counts = new Map<TestStatus, number>();
@@ -139,6 +164,10 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     if (testCmdArg) {
       if (/[\r\n]/.test(testCmdArg)) {
         return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
+      }
+      const unbalancedQuote = findUnbalancedQuote(testCmdArg);
+      if (unbalancedQuote) {
+        return fail(`unsupported test command "${testCmdArg}" (unbalanced quote (${unbalancedQuote === '"' ? 'double' : 'single'}); pass a single runner command)`);
       }
       const shellOp = findShellOperator(testCmdArg);
       if (shellOp) {
