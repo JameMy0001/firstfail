@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Resolve wrapper prefixes to the actual command before identifying the test runner, so runner names passed as options or arguments (for example `pytest -k vitest`, `jest -t vitest`, `mocha -g vitest`, or `pytest tests/vitest`) no longer misdetect the runner and select the wrong reporter adapter.
 - Parse nested `node --test` JUnit suites recursively and prefix case names with their `describe` ancestor names, matching changed-case attribution (fixes false `ERROR` verdicts for nested `describe` blocks and avoids dropping nested testcases).
 - Ignore pytest test/class declarations and block boundaries inside Python comments and multi-line strings (triple-quoted docstrings, embedded code samples) when attributing changed tests.
 - Ignore JS test-like declarations inside multi-line template literals when scanning test blocks (prevents false "cannot match changed test" errors on files that embed code samples in tests).

@@ -5247,17 +5247,165 @@ function splitCommand(cmd) {
   if (cur !== "" || has) args.push(cur);
   return args;
 }
+var JS_RUNNER_NAMES = ["vitest", "jest", "mocha"];
+var ENV_VALUE_FLAGS = /* @__PURE__ */ new Set(["-u", "--unset", "-C", "--chdir", "-S", "--split-string"]);
+var EXEC_VALUE_FLAGS = /* @__PURE__ */ new Set(["-p", "--package", "--cache", "--userconfig", "--prefix", "--node-options"]);
+var PACKAGE_VALUE_FLAGS = /* @__PURE__ */ new Set(["--filter", "-F", "--dir", "-C", "--cwd", "--package", "-p", "--workspace", "--workspace-dir"]);
+var RUN_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye", "conda"]);
+var RUN_VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "--with",
+  "--with-editable",
+  "--with-requirements",
+  "--python",
+  "-p",
+  "--directory",
+  "--project",
+  "--env-file",
+  "--config-file",
+  "--group",
+  "--only-group",
+  "--extra",
+  "--package",
+  "--manifest-path"
+]);
+var NODE_VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "-r",
+  "--require",
+  "--import",
+  "--loader",
+  "--experimental-loader",
+  "-c",
+  "--conditions",
+  "--input-type",
+  "--es-module-specifier-resolution",
+  "--experimental-specifier-resolution",
+  "--experimental-default-type",
+  "--test-reporter",
+  "--test-reporter-destination",
+  "--test-name-pattern",
+  "--test-skip-pattern",
+  "--test-shard",
+  "--test-global-setup",
+  "--test-concurrency",
+  "--test-timeout",
+  "--test-coverage-exclude",
+  "--test-coverage-include",
+  "--test-coverage-branches",
+  "--test-coverage-functions",
+  "--test-coverage-lines",
+  "--watch-path",
+  "--cpu-prof-name",
+  "--cpu-prof-dir",
+  "--heap-prof-name",
+  "--heap-prof-dir",
+  "--report-filename",
+  "--report-dir",
+  "--disable-warning",
+  "--disable-warnings",
+  "--redirect-warnings",
+  "--diagnostic-dir",
+  "--env-file",
+  "--env-file-if-exists",
+  "--title",
+  "--max-old-space-size",
+  "--max-semi-space-size",
+  "--stack-size",
+  "--v8-pool-size",
+  "--inspect-port",
+  "--debug-port",
+  "--openssl-config",
+  "--icu-data-dir"
+]);
+var PYTHON_VALUE_FLAGS = /* @__PURE__ */ new Set(["-W", "-X", "-Q", "--check-hash-based-pycs"]);
+function baseToken(token) {
+  return token.replace(/\\/g, "/").split("/").pop() ?? token;
+}
+function skipCommandOptions(tokens, start, valueFlags) {
+  let i = start;
+  while (i < tokens.length) {
+    const token = tokens[i] ?? "";
+    if (token === "--") return i + 1;
+    if (!token.startsWith("-") || token === "-") return i;
+    if (token.includes("=")) {
+      i++;
+      continue;
+    }
+    i += valueFlags.has(token) ? 2 : 1;
+  }
+  return i;
+}
+function jsRunnerToken(token) {
+  for (const name of JS_RUNNER_NAMES) {
+    if (token === name || token.startsWith(name + "@") || token === `${name}.cmd` || token === `${name}.exe` || token === `${name}.js` || token === `${name}.mjs` || token === `${name}.cjs` || token === `${name}.ps1`) return name;
+  }
+  return null;
+}
+function isNodeToken(token) {
+  return /^(?:node|nodejs)(?:[-_]?\d[\w.]*)?(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(token);
+}
+function pythonToken(token) {
+  return /^(?:python[\d.]*|py)(?:\.exe)?$/.test(token);
+}
+function pytestToken(token) {
+  return /^(?:pytest|py\.test)(?:[-_]\d[\w.]*)?(?:\.(?:cmd|exe|js|mjs|cjs|ps1))?$/.test(token);
+}
+function nodeScriptToken(tokens, nodeIdx) {
+  for (let i = nodeIdx + 1; i < tokens.length; i++) {
+    const token = tokens[i] ?? "";
+    if (token === "--") return tokens[i + 1] ?? null;
+    if (token === "-e" || token === "--eval" || token === "-p" || token === "--print" || token === "-c" || token === "--check" || token === "-i" || token === "--interactive" || token === "-v" || token === "--version" || token === "-h" || token === "--help") return null;
+    if (token.startsWith("-")) {
+      if (token.includes("=")) continue;
+      if (NODE_VALUE_FLAGS.has(token)) i++;
+      continue;
+    }
+    return token;
+  }
+  return null;
+}
+function runnerFromPython(moduleToken) {
+  return pytestToken(moduleToken) ? "pytest" : null;
+}
 function runnerFromCommand(cmd) {
-  const lower = cmd.toLowerCase();
-  const rawTokens = splitCommand(lower);
-  const tokens = rawTokens.filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)).map((t) => t.replace(/\\/g, "/").split("/").pop() ?? t);
-  const nodeIdx = tokens.findIndex((t) => /^(?:node|nodejs)(?:[-_]?\d[\w.]*)?(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t));
-  if (nodeIdx >= 0) {
-    const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === "--test" || t.startsWith("--test=")));
-    if (testIdx > nodeIdx) {
-      const valueFlags = /* @__PURE__ */ new Set(["-r", "--require", "--import", "--loader", "--experimental-loader", "-c", "--conditions", "--input-type", "--es-module-specifier-resolution", "--experimental-specifier-resolution", "--experimental-default-type", "--test-reporter", "--test-reporter-destination", "--test-name-pattern", "--test-skip-pattern", "--test-shard", "--test-global-setup", "--test-concurrency", "--test-timeout", "--test-coverage-exclude", "--test-coverage-include", "--test-coverage-branches", "--test-coverage-functions", "--test-coverage-lines", "--watch-path", "--cpu-prof-name", "--cpu-prof-dir", "--heap-prof-name", "--heap-prof-dir", "--report-filename", "--disable-warning", "--disable-warnings", "--redirect-warnings", "--diagnostic-dir", "--env-file", "--env-file-if-exists"]);
+  const rawTokens = splitCommand(cmd.toLowerCase());
+  const tokens = rawTokens.filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t));
+  const isRunnerCommand = (token) => isNodeToken(token) || pythonToken(token) || pytestToken(token) || jsRunnerToken(token) !== null;
+  let idx = 0;
+  while (idx < tokens.length) {
+    const token = baseToken(tokens[idx] ?? "");
+    if (token === "env" || token === "cross-env") {
+      idx = skipCommandOptions(tokens, idx + 1, ENV_VALUE_FLAGS);
+      continue;
+    }
+    if (token === "npx" || token === "pnpx" || token === "bunx") {
+      idx = skipCommandOptions(tokens, idx + 1, EXEC_VALUE_FLAGS);
+      continue;
+    }
+    if (token === "pnpm" || token === "yarn" || token === "bun") {
+      idx = skipCommandOptions(tokens, idx + 1, PACKAGE_VALUE_FLAGS);
+      const sub = baseToken(tokens[idx] ?? "");
+      if (sub === "exec" || sub === "dlx" || token === "bun" && sub === "x") {
+        idx = skipCommandOptions(tokens, idx + 1, token === "bun" ? EXEC_VALUE_FLAGS : PACKAGE_VALUE_FLAGS);
+        continue;
+      }
+      if (!isRunnerCommand(sub)) return null;
+      continue;
+    }
+    if (RUN_WRAPPERS.has(token)) {
+      idx = skipCommandOptions(tokens, idx + 1, RUN_VALUE_FLAGS);
+      if (baseToken(tokens[idx] ?? "") !== "run") return null;
+      idx = skipCommandOptions(tokens, idx + 1, RUN_VALUE_FLAGS);
+      continue;
+    }
+    break;
+  }
+  if (idx >= tokens.length) return null;
+  const command = baseToken(tokens[idx] ?? "");
+  if (isNodeToken(command)) {
+    const testIdx = tokens.findIndex((t, i) => i > idx && (t === "--test" || t.startsWith("--test=")));
+    if (testIdx > idx) {
       let isScriptMode = false;
-      for (let i = nodeIdx + 1; i < testIdx; i++) {
+      for (let i = idx + 1; i < testIdx; i++) {
         const t = tokens[i] ?? "";
         if (t === "") continue;
         if (t === "--") {
@@ -5271,7 +5419,7 @@ function runnerFromCommand(cmd) {
         if (t.startsWith("-")) {
           const eq = t.indexOf("=");
           const flag = eq >= 0 ? t.slice(0, eq) : t;
-          if (eq < 0 && valueFlags.has(flag)) i++;
+          if (eq < 0 && NODE_VALUE_FLAGS.has(flag)) i++;
           continue;
         }
         isScriptMode = true;
@@ -5279,15 +5427,28 @@ function runnerFromCommand(cmd) {
       }
       if (!isScriptMode) return "node-test";
     }
+    const script = nodeScriptToken(tokens, idx);
+    if (script) {
+      const runner = jsRunnerToken(baseToken(script));
+      if (runner) return runner;
+    }
+    return null;
   }
-  const has = (name) => tokens.some(
-    (t) => t === name || t.startsWith(name + "@") || t === `${name}.cmd` || t === `${name}.exe` || t === `${name}.js` || t === `${name}.mjs` || t === `${name}.cjs` || t === `${name}.ps1`
-  );
-  if (has("vitest")) return "vitest";
-  if (has("jest")) return "jest";
-  if (has("mocha")) return "mocha";
-  const base = (t) => t.replace(/\\/g, "/").split("/").pop() ?? t;
-  if (tokens.some((t) => /^(?:pytest|py\.test)(?:[-_]\d[\w.]*)?(?:\.(?:cmd|exe|js|mjs|cjs|ps1))?$/.test(base(t)))) return "pytest";
+  const js = jsRunnerToken(command);
+  if (js) return js;
+  if (pytestToken(command)) return "pytest";
+  if (pythonToken(command)) {
+    for (let i = idx + 1; i < tokens.length; i++) {
+      const t = tokens[i] ?? "";
+      if (t === "--" || t === "-c" || t === "-") return null;
+      if (t === "-m") return runnerFromPython(baseToken(tokens[i + 1] ?? ""));
+      if (t.startsWith("-")) {
+        if (!t.includes("=") && PYTHON_VALUE_FLAGS.has(t)) i++;
+        continue;
+      }
+      return null;
+    }
+  }
   return null;
 }
 async function readPackageJson(dir) {

@@ -333,6 +333,17 @@ describe('detect', () => {
     expect(runnerFromCommand('npx vitest run test/jest-compat.test.ts')).toBe('vitest');
   });
 
+  it('does not misidentify runner names passed as options or positional arguments', () => {
+    expect(runnerFromCommand('pytest -k vitest')).toBe('pytest');
+    expect(runnerFromCommand('pytest -k jest')).toBe('pytest');
+    expect(runnerFromCommand('pytest -k mocha')).toBe('pytest');
+    expect(runnerFromCommand('pytest tests/vitest')).toBe('pytest');
+    expect(runnerFromCommand('python3 -m pytest -k vitest')).toBe('pytest');
+    expect(runnerFromCommand('jest -t vitest')).toBe('jest');
+    expect(runnerFromCommand('mocha -g vitest')).toBe('mocha');
+    expect(runnerFromCommand('node --test --test-name-pattern vitest')).toBe('node-test');
+  });
+
   it('parses node --test junit output', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     const dir = tempDir({});
