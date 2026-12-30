@@ -181,6 +181,20 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout).reason).toMatch('shell operators');
   });
 
+  it('rejects shell operators without surrounding spaces in --test-cmd', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    for (const cmd of ['vitest run|cat', 'vitest run>out.txt', 'vitest run; echo hi', 'vitest run 2>/dev/null']) {
+      const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', cmd, '--json']);
+      expect(res.status, cmd).toBe(2);
+      expect(JSON.parse(res.stdout).reason, cmd).toMatch('shell operators');
+    }
+  });
+
   it('rejects multiline --test-cmd clearly', () => {
     const dir = createRepo({
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",

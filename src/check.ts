@@ -15,7 +15,7 @@ import {
 import { isTestFile, isTestSupportFile } from './files.js';
 import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
-import { detectRunnerPlan, runnerFromCommand, splitCommand } from './runners/detect.js';
+import { detectRunnerPlan, runnerFromCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
@@ -46,6 +46,26 @@ function resolveOutcome(report: RunnerReport, file: string, name: string, side: 
   if (hit) return hit.outcome.kind;
   if (fileError) return 'LOAD_ERROR';
   return 'MISSING';
+}
+
+// First unquoted shell metacharacter/operator in a command string. Catches
+// both whitespace-separated (`cmd > out`) and attached (`cmd >out`, `cmd|cat`)
+// forms, while ignoring quoted values like `--test-name-pattern "foo|bar"`.
+function findShellOperator(cmd: string): string | null {
+  let quote: string | null = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!;
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (';|&><'.includes(ch)) {
+      const next = cmd[i + 1] ?? '';
+      return next !== '' && ';|&><'.includes(next) ? ch + next : ch;
+    }
+  }
+  return null;
 }
 
 function reasonFor(cases: CaseVerdict[]): string {
@@ -109,11 +129,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       if (/[\r\n]/.test(testCmdArg)) {
         return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
       }
-      const shellOp = splitCommand(testCmdArg).find((t) =>
-        t === '&&' || t === '||' || t === '|' || t === '|&' || t === ';' ||
-        t === '>' || t === '>>' || t === '<' || t === '<<' ||
-        /^[0-9]+>>?$/.test(t) || /^&>>?$/.test(t) || /^\d*>&\d+$/.test(t) || /^\d*<>/.test(t),
-      );
+      const shellOp = findShellOperator(testCmdArg);
       if (shellOp) {
         return fail(`unsupported test command "${testCmdArg}" (shell operators/redirections like "${shellOp}" are not supported; pass a single runner command)`);
       }

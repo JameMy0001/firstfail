@@ -5439,6 +5439,25 @@ function resolveOutcome(report, file, name, side) {
   if (fileError) return "LOAD_ERROR";
   return "MISSING";
 }
+function findShellOperator(cmd) {
+  let quote = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (";|&><".includes(ch)) {
+      const next = cmd[i + 1] ?? "";
+      return next !== "" && ";|&><".includes(next) ? ch + next : ch;
+    }
+  }
+  return null;
+}
 function reasonFor(cases) {
   if (cases.length === 0) return "no changed test cases";
   const counts = /* @__PURE__ */ new Map();
@@ -5486,9 +5505,7 @@ async function runCheck(opts) {
       if (/[\r\n]/.test(testCmdArg)) {
         return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
       }
-      const shellOp = splitCommand(testCmdArg).find(
-        (t) => t === "&&" || t === "||" || t === "|" || t === "|&" || t === ";" || t === ">" || t === ">>" || t === "<" || t === "<<" || /^[0-9]+>>?$/.test(t) || /^&>>?$/.test(t) || /^\d*>&\d+$/.test(t) || /^\d*<>/.test(t)
-      );
+      const shellOp = findShellOperator(testCmdArg);
       if (shellOp) {
         return fail(`unsupported test command "${testCmdArg}" (shell operators/redirections like "${shellOp}" are not supported; pass a single runner command)`);
       }
