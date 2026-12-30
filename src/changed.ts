@@ -21,7 +21,7 @@ function unescapeName(s: string): string {
   });
 }
 
-const JS_DECL = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])((?:\\.|(?!\2).)*?)\2/;
+const JS_DECL = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])((?:\\.|(?!\2).)*?)\2/;
 const JS_DESC = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])((?:\\.|(?!\2).)*?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
@@ -119,7 +119,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
+      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();

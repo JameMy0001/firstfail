@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Avoid treating Playwright config/utility calls like `test.use(...)` / `test.slow(...)` as test-case blocks (prevents false changed-test attribution).
+
 - Detect JS/TS test and describe declarations prefixed with `return`/`await`/`void`/`export` (e.g. `return it('name', ...)`) instead of silently skipping them.
 
 - Flag JS/TS test declarations whose name is a multiline template literal without a closing backtick on the same line as dynamic/ambiguous, preventing silent misses during changed-test detection.

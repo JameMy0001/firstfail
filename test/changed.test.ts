@@ -888,4 +888,25 @@ describe('identifyChangedCases', () => {
       'd voided',
     ]);
   });
+
+  it('does not treat Playwright config/utility calls as test blocks', () => {
+    const content = [
+      "describe('d', () => {",
+      "  test.use('mobile');",
+      "  test.slow('reason', () => {});",
+      "  it('works', () => { expect(1).toBe(1); });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest').map((b) => b.name)).toEqual(['d works']);
+    const cases = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: [{ path: 'test/x.test.ts', status: 'modified' }],
+      addedLines: new Map([['test/x.test.ts', new Set([2, 3])]]),
+      headContents: new Map([['test/x.test.ts', content]]),
+      headReport: report(['d works'], 'test/x.test.ts'),
+    });
+    expect(cases.ambiguous).toEqual([]);
+    expect(cases.cases.map((c) => c.name)).toEqual(['d works']);
+  });
 });
