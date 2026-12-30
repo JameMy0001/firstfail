@@ -97,8 +97,14 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
 
   const describes: Array<{ title: string; startIdx: number; endIdx: number }> = [];
   let inBlock = false;
+  let inTemplate = false;
   const stripped: string[] = [];
-  for (const line of lines) { const s = stripBlockComments(line, inBlock); inBlock = s.inBlock; stripped.push(s.code); }
+  for (const line of lines) {
+    const s = stripBlockComments(line, inBlock, inTemplate);
+    inBlock = s.inBlock;
+    inTemplate = s.inTemplate;
+    stripped.push(s.code);
+  }
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(stripped[i]);
     if (!m) {
@@ -147,8 +153,14 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   if (runner === 'pytest') return [];
   const lines = content.split('\n');
   let inBlock = false;
+  let inTemplate = false;
   const stripped: string[] = [];
-  for (const line of lines) { const s = stripBlockComments(line, inBlock); inBlock = s.inBlock; stripped.push(s.code); }
+  for (const line of lines) {
+    const s = stripBlockComments(line, inBlock, inTemplate);
+    inBlock = s.inBlock;
+    inTemplate = s.inTemplate;
+    stripped.push(s.code);
+  }
   const describes: TestBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(stripped[i]);
@@ -169,9 +181,26 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   return describes;
 }
 
-function stripBlockComments(line: string, inBlock: boolean): { code: string; inBlock: boolean } {
+function stripBlockComments(
+  line: string,
+  inBlock: boolean,
+  inTemplate = false,
+): { code: string; inBlock: boolean; inTemplate: boolean } {
   let code = '';
   let i = 0;
+  if (inTemplate) {
+    // Skip the remainder of a multi-line template literal started on an earlier line.
+    let closed = false;
+    while (i < line.length) {
+      const ch = line[i]!;
+      if (ch === '\\') { i += 2; continue; }
+      i++;
+      if (ch === '`') { closed = true; break; }
+    }
+    if (!closed) return { code, inBlock, inTemplate: true };
+    code += '`';
+    inTemplate = false;
+  }
   while (i < line.length) {
     const ch = line[i]!;
     const next = line[i + 1];
@@ -185,19 +214,21 @@ function stripBlockComments(line: string, inBlock: boolean): { code: string; inB
       const q = ch;
       code += ch;
       i++;
+      let closed = false;
       while (i < line.length) {
         const c = line[i]!;
         code += c;
         i++;
         if (c === '\\') { if (i < line.length) { code += line[i]!; i++; } continue; }
-        if (c === q) break;
+        if (c === q) { closed = true; break; }
       }
+      if (q === '`' && !closed) inTemplate = true;
       continue;
     }
     code += ch;
     i++;
   }
-  return { code, inBlock };
+  return { code, inBlock, inTemplate };
 }
 
 export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, content: string): string[] {
@@ -205,16 +236,23 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
   const lines = content.split('\n');
   const msgs: string[] = [];
   let inBlock = false;
+  let inTemplate = false;
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? '';
-    const stripped = stripBlockComments(raw, inBlock);
+    const stripped = stripBlockComments(raw, inBlock, inTemplate);
     inBlock = stripped.inBlock;
+    inTemplate = stripped.inTemplate;
     const line = stripped.code;
     const nextStripped = (j: number): string => {
       if (j >= lines.length) return '';
       let b = inBlock; // state after line i
-      for (let k = i + 1; k < j; k++) b = stripBlockComments(lines[k] ?? '', b).inBlock;
-      return stripBlockComments(lines[j] ?? '', b).code.trim();
+      let t = inTemplate;
+      for (let k = i + 1; k < j; k++) {
+        const st = stripBlockComments(lines[k] ?? '', b, t);
+        b = st.inBlock;
+        t = st.inTemplate;
+      }
+      return stripBlockComments(lines[j] ?? '', b, t).code.trim();
     };
     const next1 = nextStripped(i + 1);
     const next2 = (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) ? nextStripped(i + 2) : '';
