@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 - Flag multiline chained `.each`/`.for` dynamic declarations (for example `.each(...)` on its own line) as ambiguous.
 - Support the built-in `node --test` runner via `--test-cmd` (JUnit report parsing).
 - Treat `node --test` runs that exit without a JUnit report as file-level test errors instead of infrastructure errors.
+- Capture runner stdout and use it when `node --test` exits without a JUnit report, so module-load errors printed to stdout are surfaced.
 
 ## 0.2.0 - 2026-12-30
 

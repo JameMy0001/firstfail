@@ -62,6 +62,7 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
     let settled = false;
     let timer: NodeJS.Timeout | undefined;
     let stderr = '';
+    let stdout = '';
     const done = (r: { report: RunnerReport; infraError?: string }) => {
       if (settled) return;
       settled = true;
@@ -85,7 +86,9 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       killTree(child);
       done({ report: emptyReport(), infraError: `timed out after ${timeoutMs}ms` });
     }, timeoutMs);
-    child.stdout?.resume();
+    child.stdout?.on('data', (d: Buffer) => {
+      stdout = (stdout + d.toString()).slice(-4000);
+    });
     child.stderr?.on('data', (d: Buffer) => {
       stderr = (stderr + d.toString()).slice(-4000);
     });
@@ -99,6 +102,7 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       if (!existsSync(opts.reportPath)) {
         const fallback = opts.adapter.noReport?.({
           stderr,
+          stdout,
           exitCode: code,
           testFiles: opts.reportTestFiles ?? opts.testFiles,
         });

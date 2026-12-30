@@ -12,11 +12,12 @@ export const nodeTestAdapter: RunnerAdapter = {
     `--test-reporter-destination=${reportPath}`,
   ],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir),
-  noReport: ({ stderr, exitCode, testFiles }) => {
+  noReport: ({ stderr, stdout, exitCode, testFiles }) => {
     // node --test may print module-load/syntax errors to stdout (not stderr) and exit
     // without writing a JUnit report. A missing report + non-zero exit is actionable.
     if (exitCode === 0) return null;
-    const message = stderr.trim().slice(-1000) || 'node --test exited without writing a JUnit report';
+    const detail = stderr.trim() || (stdout ?? '').trim();
+    const message = detail.slice(-1000) || 'node --test exited without writing a JUnit report';
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   },
 };

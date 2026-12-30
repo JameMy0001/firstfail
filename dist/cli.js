@@ -4772,9 +4772,10 @@ var nodeTestAdapter = {
     `--test-reporter-destination=${reportPath}`
   ],
   parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir),
-  noReport: ({ stderr, exitCode, testFiles }) => {
+  noReport: ({ stderr, stdout, exitCode, testFiles }) => {
     if (exitCode === 0) return null;
-    const message = stderr.trim().slice(-1e3) || "node --test exited without writing a JUnit report";
+    const detail = stderr.trim() || (stdout ?? "").trim();
+    const message = detail.slice(-1e3) || "node --test exited without writing a JUnit report";
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   }
 };
@@ -4984,6 +4985,7 @@ function runTests(opts) {
     let settled = false;
     let timer;
     let stderr = "";
+    let stdout = "";
     const done = (r) => {
       if (settled) return;
       settled = true;
@@ -5007,7 +5009,9 @@ function runTests(opts) {
       killTree(child);
       done({ report: emptyReport(), infraError: `timed out after ${timeoutMs}ms` });
     }, timeoutMs);
-    child.stdout?.resume();
+    child.stdout?.on("data", (d) => {
+      stdout = (stdout + d.toString()).slice(-4e3);
+    });
     child.stderr?.on("data", (d) => {
       stderr = (stderr + d.toString()).slice(-4e3);
     });
@@ -5021,6 +5025,7 @@ function runTests(opts) {
       if (!existsSync4(opts.reportPath)) {
         const fallback = opts.adapter.noReport?.({
           stderr,
+          stdout,
           exitCode: code,
           testFiles: opts.reportTestFiles ?? opts.testFiles
         });

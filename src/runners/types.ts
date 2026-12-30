@@ -2,6 +2,7 @@ import type { RunnerId, RunnerReport } from '../types.js';
 
 export interface NoReportInfo {
   stderr: string;
+  stdout?: string;
   exitCode: number | null;
   testFiles: string[];
 }
