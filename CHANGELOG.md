@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Reject `--test-cmd` values that name one of the changed test files explicitly; firstfail appends changed test files itself, and an explicit path would run the file twice and report duplicate cases.
 - Reject `--test-cmd` values with unbalanced single or double quotes instead of silently treating the rest of the command as an unquoted token.
 - Use a random heredoc delimiter when writing the multiline `reason` GitHub Action output, so a reason containing a fixed delimiter line cannot truncate it or inject later output keys.
 - Fix character skipping around template literal `${...}` interpolations in call-end detection; a spaced interpolation could leave the template open and make every following `describe` run to the end of the file.

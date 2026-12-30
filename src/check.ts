@@ -210,6 +210,19 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         }
         return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest, or node --test)`);
       }
+      // The runner appends the changed test files itself. An explicit path in
+      // the command would run the same file twice and report duplicate cases.
+      const cmdTokens = splitCommand(testCmdArg);
+      const norm = (s: string): string => s.replace(/\\/g, '/');
+      const explicitTestFile = testPaths.find((p) =>
+        cmdTokens.some((t) => {
+          const n = norm(t);
+          return n === norm(p) || n === `./${norm(p)}`;
+        }),
+      );
+      if (explicitTestFile) {
+        return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);
+      }
       runs = [{ runner, command: testCmdArg, cwd: '', testFiles: testPaths }];
     } else {
       const plan = await detectRunnerPlan(cwd, testPaths);
