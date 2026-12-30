@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Detect JS/TS test and describe declarations that use TypeScript generic type arguments (e.g. `it<Type>('name', ...)`) instead of silently skipping them.
+
 - Avoid swallowing JS/TS test blocks when a regex literal follows a keyword like `return` (improves regex-vs-division scanning in test block boundary detection).
 
 - When a changed JS/TS test file line is outside all test/describe blocks (for example a top-level import or helper), conservatively attribute all reported test cases in that file instead of reporting no changed test cases.

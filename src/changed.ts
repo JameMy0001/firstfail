@@ -4,16 +4,16 @@ import { callEndLine, indentOf, stripLine } from './source.js';
 export interface TestBlock { name: string; startLine: number; endLine: number }
 export interface ChangedCase { file: string; name: string }
 
-const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
-const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+const JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+const JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 const DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
-const DYNAMIC_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
+const DYNAMIC_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
 // test/describe call where the name arg is a non-literal expression (computed/variable)
-const COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
+const COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_${([\d!+-]/;
 // test/describe call where the string-literal name is concatenated (dynamic at runtime)
-const CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
+const CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;
@@ -82,7 +82,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = lines[i + k].trim();
@@ -99,7 +99,7 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = lines[i + k].trim();
@@ -130,7 +130,7 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = lines[i + k].trim();
@@ -157,7 +157,7 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
     const joined1 = lines[i] + ' ' + next1;
     const joined2 = next2 ? lines[i] + ' ' + next2 : joined1;
     const joined3 = next3 ? lines[i] + ' ' + next3 : joined2;
-    const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
+    const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
     const isDynamic = DYNAMIC.test(stripLine(lines[i]))
       || DYNAMIC_NAME.test(lines[i])
       || COMPUTED_NAME.test(lines[i])

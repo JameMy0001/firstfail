@@ -760,4 +760,22 @@ describe('identifyChangedCases', () => {
       { name: 'd name', startLine: 2, endLine: 7 },
     ]);
   });
+
+  it('finds JS test blocks with TypeScript generic type arguments', () => {
+    const blocks = findTestBlocks('cart.test.ts', [
+      "describe('d', () => {",
+      "  it<string>('typed name', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "  test<{ id: number }>('typed obj', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n'), 'vitest');
+    expect(blocks).toEqual([
+      { name: 'd typed name', startLine: 2, endLine: 4 },
+      { name: 'd typed obj', startLine: 5, endLine: 7 },
+    ]);
+  });
 });
