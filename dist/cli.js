@@ -5079,6 +5079,10 @@ async function runCheck(opts) {
     if (testCmdArg) {
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
+        const wrapper = /^(?:npm|pnpm|yarn|bun|make|just)(?:\s|$)/.test(testCmdArg.trim());
+        if (wrapper) {
+          return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, or pytest; wrapper scripts like npm test are not supported)`);
+        }
         return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest)`);
       }
       runs = [{ runner, command: testCmdArg, cwd: "", testFiles: testPaths }];

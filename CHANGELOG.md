@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Clarified the auto-detection error when a changed JS/TS test file has no vitest/jest/mocha dependency in `package.json`.
+- Clarified the error when `--test-cmd` points to a wrapper script (for example `npm test`) instead of the runner command.
 
 ## 0.2.0 - 2026-12-30
 
