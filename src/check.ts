@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import {
   addWorktree,
   addedLines,
@@ -79,7 +79,9 @@ function reasonFor(cases: CaseVerdict[]): string {
 }
 
 export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
-  const cwd = opts.cwd.trim() || opts.cwd;
+  // Resolve to an absolute path so relative --cwd values (e.g. `.`) still produce
+  // valid symlinks and worktree paths.
+  const cwd = resolve(opts.cwd.trim() || opts.cwd);
   const baseArg = opts.base?.trim() || undefined;
   const headArg = opts.head?.trim() || undefined;
   const testCmdArg = opts.testCmd?.trim() || undefined;

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { rmSync, symlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { createRepo, commitFiles, cleanupTempRepos, gitOut } from './helpers/gitRepo.js';
 import { runCheck } from '../src/check.js';
 
@@ -38,6 +38,13 @@ describe('runCheck integration (vitest)', () => {
   it('trims cwd option value', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     const res = await runCheck({ ...opts(dir), cwd: `  ${dir}  ` });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.exitCode).toBe(0);
+  }, 90000);
+
+  it('accepts a relative cwd option value', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const res = await runCheck({ ...opts(dir), cwd: relative(process.cwd(), dir) });
     expect(res.verdict).toBe('PROVEN');
     expect(res.exitCode).toBe(0);
   }, 90000);
