@@ -443,4 +443,11 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('flags object-literal test names as dynamic', () => {
+    const content = "import test from 'node:test';\n\ntest({ name: 'object form' }, () => {\n  expect(1).toBe(1);\n});\n";
+    const msgs = findDynamicDeclarations('vitest', new Set([3, 4]), content);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('dynamic test declaration');
+  });
+
 });
