@@ -31,14 +31,17 @@ export function splitCommand(cmd: string): string[] {
 }
 
 const JS_RUNNER_NAMES = ['vitest', 'jest', 'mocha'] as const;
-const ENV_VALUE_FLAGS = new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string']);
+// Tokens are lowercased before runner detection, so short flags are lowercase here.
+const ENV_VALUE_FLAGS = new Set(['-u', '--unset', '-c', '--chdir']);
 const EXEC_VALUE_FLAGS = new Set(['-p', '--package', '--cache', '--userconfig', '--prefix', '--node-options']);
-const PACKAGE_VALUE_FLAGS = new Set(['--filter', '-F', '--dir', '-C', '--cwd', '--package', '-p', '--workspace', '--workspace-dir']);
-const RUN_WRAPPERS = new Set(['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye', 'conda']);
+const PACKAGE_VALUE_FLAGS = new Set(['--filter', '-f', '--dir', '-c', '--cwd', '--package', '-p', '--workspace', '--workspace-dir']);
+const RUN_WRAPPERS = new Set(['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye']);
 const RUN_VALUE_FLAGS = new Set([
   '--with', '--with-editable', '--with-requirements', '--python', '-p', '--directory', '--project',
   '--env-file', '--config-file', '--group', '--only-group', '--extra', '--package', '--manifest-path',
+  '-c',
 ]);
+const CONDA_VALUE_FLAGS = new Set(['-n', '--name', '-p', '--prefix', '--cwd', '--target-prefix']);
 const NODE_VALUE_FLAGS = new Set([
   '-r', '--require', '--import', '--loader', '--experimental-loader', '-c', '--conditions', '--input-type',
   '--es-module-specifier-resolution', '--experimental-specifier-resolution', '--experimental-default-type',
@@ -51,7 +54,7 @@ const NODE_VALUE_FLAGS = new Set([
   '--max-semi-space-size', '--stack-size', '--v8-pool-size', '--inspect-port', '--debug-port',
   '--openssl-config', '--icu-data-dir',
 ]);
-const PYTHON_VALUE_FLAGS = new Set(['-W', '-X', '-Q', '--check-hash-based-pycs']);
+const PYTHON_VALUE_FLAGS = new Set(['-w', '-x', '-q', '--check-hash-based-pycs']);
 
 function baseToken(token: string): string {
   return token.replace(/\\/g, '/').split('/').pop() ?? token;
@@ -153,6 +156,12 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
         continue;
       }
       if (!isRunnerCommand(sub)) return null;
+      continue;
+    }
+    if (token === 'conda') {
+      idx = skipCommandOptions(tokens, idx + 1, CONDA_VALUE_FLAGS);
+      if (baseToken(tokens[idx] ?? '') !== 'run') return null;
+      idx = skipCommandOptions(tokens, idx + 1, CONDA_VALUE_FLAGS);
       continue;
     }
     if (RUN_WRAPPERS.has(token)) {

@@ -5302,10 +5302,10 @@ function splitCommand(cmd) {
   return args;
 }
 var JS_RUNNER_NAMES = ["vitest", "jest", "mocha"];
-var ENV_VALUE_FLAGS = /* @__PURE__ */ new Set(["-u", "--unset", "-C", "--chdir", "-S", "--split-string"]);
+var ENV_VALUE_FLAGS = /* @__PURE__ */ new Set(["-u", "--unset", "-c", "--chdir"]);
 var EXEC_VALUE_FLAGS = /* @__PURE__ */ new Set(["-p", "--package", "--cache", "--userconfig", "--prefix", "--node-options"]);
-var PACKAGE_VALUE_FLAGS = /* @__PURE__ */ new Set(["--filter", "-F", "--dir", "-C", "--cwd", "--package", "-p", "--workspace", "--workspace-dir"]);
-var RUN_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye", "conda"]);
+var PACKAGE_VALUE_FLAGS = /* @__PURE__ */ new Set(["--filter", "-f", "--dir", "-c", "--cwd", "--package", "-p", "--workspace", "--workspace-dir"]);
+var RUN_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye"]);
 var RUN_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--with",
   "--with-editable",
@@ -5320,8 +5320,10 @@ var RUN_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--only-group",
   "--extra",
   "--package",
-  "--manifest-path"
+  "--manifest-path",
+  "-c"
 ]);
+var CONDA_VALUE_FLAGS = /* @__PURE__ */ new Set(["-n", "--name", "-p", "--prefix", "--cwd", "--target-prefix"]);
 var NODE_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "-r",
   "--require",
@@ -5370,7 +5372,7 @@ var NODE_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--openssl-config",
   "--icu-data-dir"
 ]);
-var PYTHON_VALUE_FLAGS = /* @__PURE__ */ new Set(["-W", "-X", "-Q", "--check-hash-based-pycs"]);
+var PYTHON_VALUE_FLAGS = /* @__PURE__ */ new Set(["-w", "-x", "-q", "--check-hash-based-pycs"]);
 function baseToken(token) {
   return token.replace(/\\/g, "/").split("/").pop() ?? token;
 }
@@ -5443,6 +5445,12 @@ function runnerFromCommand(cmd) {
         continue;
       }
       if (!isRunnerCommand(sub)) return null;
+      continue;
+    }
+    if (token === "conda") {
+      idx = skipCommandOptions(tokens, idx + 1, CONDA_VALUE_FLAGS);
+      if (baseToken(tokens[idx] ?? "") !== "run") return null;
+      idx = skipCommandOptions(tokens, idx + 1, CONDA_VALUE_FLAGS);
       continue;
     }
     if (RUN_WRAPPERS.has(token)) {

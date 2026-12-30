@@ -264,6 +264,18 @@ describe('detect', () => {
 
     expect(runnerFromCommand('uv run pytest -q')).toBe('pytest');
     expect(runnerFromCommand('poetry run pytest')).toBe('pytest');
+    expect(runnerFromCommand('conda run -n myenv pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('conda run --name myenv python -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('conda run -n vitest pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('conda -n myenv run pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('poetry -C backend run pytest')).toBe('pytest');
+    expect(runnerFromCommand('poetry -n run pytest')).toBe('pytest');
+    expect(runnerFromCommand('uv run --with pytest pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('env -C backend pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('pnpm -F pkg exec vitest run')).toBe('vitest');
+    expect(runnerFromCommand('yarn -C pkg jest')).toBe('jest');
+    expect(runnerFromCommand('python -W ignore -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python3 -X dev -m pytest')).toBe('pytest');
   });
 
   it('recognizes node --test command shim suffix variants', () => {

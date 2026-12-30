@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Fix runner detection for wrapper options (`conda run -n/--name`, `poetry -C`, `uv run --with`, `env -C`, `pnpm -F`, `yarn -C`, `python -W/-X`) and match short flags case-insensitively after command lowercasing.
 - Reject unexpected positional arguments after `check` (for example `firstfail check test/foo.test.js`) instead of silently ignoring them and running an unfiltered check.
 - Report a clear `ERROR` instead of a false `PROVEN` when a test file contains duplicate reported test names (for example two `it('same', ...)` tests) and only the first case was checked; duplicate names cannot be attributed uniquely to changed test blocks.
 - Parse `git diff` headers for files with spaces or quoted characters (and force explicit diff prefixes so `diff.noprefix`/`diff.mnemonicPrefix` config cannot hide added lines), restoring precise changed-case attribution for tests in such paths.
