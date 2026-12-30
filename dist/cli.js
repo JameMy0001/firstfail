@@ -5159,9 +5159,25 @@ function runnerFromCommand(cmd) {
   if (nodeIdx >= 0) {
     const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === "--test" || t.startsWith("--test=")));
     if (testIdx > nodeIdx) {
-      const afterNode = rawTokens[nodeIdx + 1] ?? "";
-      const isScriptPositional = afterNode !== "" && !afterNode.startsWith("-") && /\.(?:cjs|mjs|js)$/i.test(afterNode);
-      if (!isScriptPositional) return "node-test";
+      const valueFlags = /* @__PURE__ */ new Set(["-r", "--require", "--import", "--loader", "--experimental-loader", "-c", "--conditions", "--input-type", "--es-module-specifier-resolution", "--experimental-specifier-resolution", "--test-reporter", "--test-reporter-destination", "--test-name-pattern", "--test-skip-pattern", "--test-concurrency", "--test-timeout", "--watch-path", "--cpu-prof-name", "--cpu-prof-dir", "--heap-prof-name", "--heap-prof-dir", "--report-filename", "--redirect-warnings", "--diagnostic-dir", "--env-file", "--env-file-if-exists"]);
+      let isScriptMode = false;
+      for (let i = nodeIdx + 1; i < testIdx; i++) {
+        const t = tokens[i] ?? "";
+        if (t === "") continue;
+        if (t === "-e" || t === "--eval" || t === "-p" || t === "--print" || t.startsWith("--eval=") || t.startsWith("--print=")) {
+          isScriptMode = true;
+          break;
+        }
+        if (t.startsWith("-")) {
+          const eq = t.indexOf("=");
+          const flag = eq >= 0 ? t.slice(0, eq) : t;
+          if (eq < 0 && valueFlags.has(flag)) i++;
+          continue;
+        }
+        isScriptMode = true;
+        break;
+      }
+      if (!isScriptMode) return "node-test";
     }
   }
   const has = (name) => tokens.some(

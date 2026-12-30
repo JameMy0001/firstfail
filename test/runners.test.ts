@@ -268,6 +268,11 @@ describe('detect', () => {
   it('does not treat node script execution with --test flag as node --test runner', () => {
     expect(runnerFromCommand('node script.js --test')).toBeNull();
     expect(runnerFromCommand('node mytest.mjs --test --reporter=spec')).toBeNull();
+    expect(runnerFromCommand('node -e "console.log(1)" --test')).toBeNull();
+    expect(runnerFromCommand('node --eval "x()" --test')).toBeNull();
+    expect(runnerFromCommand('node -p "1" --test')).toBeNull();
+    expect(runnerFromCommand('node --loader tsx script.ts --test')).toBeNull();
+    expect(runnerFromCommand('node --experimental-strip-types script.ts --test')).toBeNull();
   });
 
   it('does not confuse node --test with runner names inside file paths', () => {
