@@ -34,7 +34,7 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
   const lower = cmd.toLowerCase();
   const rawTokens = splitCommand(lower);
   const tokens = rawTokens.map((t) => t.replace(/\\/g, '/').split('/').pop() ?? t);
-  const nodeIdx = tokens.findIndex((t) => /^(?:node|nodejs)(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t));
+  const nodeIdx = tokens.findIndex((t) => /^(?:node|nodejs)(?:[-_]?\d[\w.]*)?(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t));
   if (nodeIdx >= 0) {
     const testIdx = tokens.findIndex((t, i) => i > nodeIdx && (t === '--test' || t.startsWith('--test=')));
     if (testIdx > nodeIdx) {

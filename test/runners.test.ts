@@ -267,6 +267,9 @@ describe('detect', () => {
     expect(runnerFromCommand('node.cmd --test')).toBe('node-test');
     expect(runnerFromCommand('node.ps1 --test')).toBe('node-test');
     expect(runnerFromCommand('nodejs.exe --test')).toBe('node-test');
+    expect(runnerFromCommand('node20 --test')).toBe('node-test');
+    expect(runnerFromCommand('node-20 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('nodejs18 --test')).toBe('node-test');
   });
 
   it('recognizes node --test with value-taking node flags before --test', () => {
