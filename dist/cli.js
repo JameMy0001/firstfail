@@ -425,7 +425,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
+      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
@@ -445,7 +445,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
+      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
@@ -482,7 +482,7 @@ function findDescribeBlocks(_filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(stripped[i]);
     if (!m) {
-      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(stripped[i]);
+      const open = /^(\s*)(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.exec(stripped[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = stripped[i + k].trim();
@@ -567,7 +567,7 @@ function findDynamicDeclarations(runner, added, content) {
     const joined1 = line + " " + next1;
     const joined2 = next2 ? line + " " + next2 : joined1;
     const joined3 = next3 ? line + " " + next3 : joined2;
-    const openerOnly = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(line);
+    const openerOnly = /^\s*(?:(?:return|await|void|export(?:\s+default)?)\s+)?(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*(?:\(\s*(?:\/\*.*?\*\/\s*)?)?\s*$/.test(line);
     const nameLine = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? next2 === "" || next2.startsWith("//") || next2.startsWith("/*") ? next3 : next2 : next1;
     const unclosedTemplateName = openerOnly && nameLine.startsWith("`") && !nameLine.slice(1).includes("`");
     const isDynamic = DYNAMIC.test(stripLine(line)) || DYNAMIC_NAME.test(line) || COMPUTED_NAME.test(line) || CONCAT_NAME.test(line) || unclosedTemplateName || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || DYNAMIC_NAME.test(joined3) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || COMPUTED_NAME.test(joined3) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2) || CONCAT_NAME.test(joined3));

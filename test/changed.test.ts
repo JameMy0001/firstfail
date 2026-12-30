@@ -925,4 +925,16 @@ describe('identifyChangedCases', () => {
     expect(cases.ambiguous).toEqual([]);
     expect(cases.cases.map((c) => c.name)).toEqual(['d works']);
   });
+
+  it('finds JS test blocks when the call paren is on the next line', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it",
+      "    ('name',",
+      "    () => { expect(1).toBe(1); });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest').map((b) => b.name)).toEqual(['d name']);
+  });
 });
