@@ -14,6 +14,7 @@ All notable changes to this project are documented here.
 - Fall back to runner stdout in the generic no-report infrastructure error when stderr is empty.
 - Report a clear signal name when a runner is killed without writing a report (instead of `code null`).
 - Do not misclassify `bun test` (bun's built-in test runner) as a package-script wrapper in `--test-cmd` validation.
+- Include `node --test` in the unsupported `--test-cmd` error message for consistency with supported runners.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 
 ## 0.2.0 - 2026-12-30

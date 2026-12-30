@@ -112,7 +112,7 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({
       verdict: 'ERROR',
       exitCode: 2,
-      reason: 'unsupported test command "ava" (supported: vitest, jest, mocha, pytest)',
+      reason: 'unsupported test command "ava" (supported: vitest, jest, mocha, pytest, or node --test)',
     });
   });
 
