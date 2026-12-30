@@ -60,6 +60,12 @@ npx firstfail check --base origin/main
 
 Requirements: git, Node.js ≥ 20, and your test runner already installed in the repo.
 
+For Node's built-in test runner:
+
+```bash
+npx firstfail check --base origin/main --test-cmd "node --test"
+```
+
 Exit codes: `0` only for `PROVEN` (and for `NO_TESTS` with `--if-no-tests pass`, or `DEPENDS_ON_CHANGE` with `--allow-import`); `1` for the other non-passing verdicts; `2` for `ERROR`.
 
 JSON output schema (v1): [`schema/firstfail.schema.json`](schema/firstfail.schema.json).
