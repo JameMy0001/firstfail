@@ -278,6 +278,9 @@ describe('detect', () => {
     expect(runnerFromCommand('node --test-skip-pattern "slow" --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-timeout 5000 --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-global-setup ./setup.mjs --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --require ./setup.cjs --test test/foo.cjs')).toBe('node-test');
+    expect(runnerFromCommand('node --import ./register.mjs --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --experimental-loader ts-node/esm --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --experimental-default-type module --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-exclude "dist/**" --test test/foo.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test-coverage-include src --test test/foo.mjs')).toBe('node-test');
