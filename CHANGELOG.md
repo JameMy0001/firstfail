@@ -15,6 +15,7 @@ All notable changes to this project are documented here.
 - Report a clear signal name when a runner is killed without writing a report (instead of `code null`).
 - Do not misclassify `bun test` (bun's built-in test runner) as a package-script wrapper in `--test-cmd` validation.
 - Include `node --test` in the unsupported `--test-cmd` error message for consistency with supported runners.
+- Detect `node --test` commands before filename-based runner heuristics so file names containing `vitest`/`jest`/`mocha`/`pytest` do not misclassify the runner.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 - Detect JS/TS test declarations when the test name is on the line after `it(`/`test(`/`describe(` (multiline call formatting).
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.

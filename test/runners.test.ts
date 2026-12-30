@@ -252,6 +252,13 @@ describe('detect', () => {
     expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
   });
 
+  it('does not confuse node --test with runner names inside file paths', () => {
+    expect(runnerFromCommand('node --test test/cart.vitest.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.mocha.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.jest.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.pytest.test.mjs')).toBe('node-test');
+  });
+
   it('parses node --test junit output', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     const dir = tempDir({});

@@ -32,11 +32,11 @@ export function splitCommand(cmd: string): string[] {
 
 export function runnerFromCommand(cmd: string): RunnerId | null {
   const lower = cmd.toLowerCase();
+  if (/(?:^|[\s"'\/])node(?:\.exe)?\s+.*?--test(?:\s|$)/.test(lower) || /(?:^|[\s"'\/])node(?:\.exe)?\s+--test(?:\s|$)/.test(lower)) return 'node-test';
   if (lower.includes('vitest')) return 'vitest';
   if (lower.includes('jest')) return 'jest';
   if (lower.includes('mocha')) return 'mocha';
   if (lower.includes('pytest')) return 'pytest';
-  if (/(?:^|[\s"'\/])node(?:\.exe)?\s+.*?--test(?:\s|$)/.test(lower) || /(?:^|[\s"'\/])node(?:\.exe)?\s+--test(?:\s|$)/.test(lower)) return 'node-test';
   return null;
 }
 
