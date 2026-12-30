@@ -5954,6 +5954,12 @@ async function runCheck(opts) {
         headReport: headRun.report
       });
       if (ambiguous.length > 0) return fail(ambiguous.join("; "));
+      for (const seed of seeds) {
+        const countIn = (report) => report.cases.filter((c) => c.file === seed.file && c.name === seed.name).length;
+        if (countIn(baseRun.report) > 1 || countIn(headRun.report) > 1) {
+          return fail(`duplicate reported test case "${seed.name}" in ${seed.file} cannot be attributed uniquely`);
+        }
+      }
       const cases = seeds.map((seed) => {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, "base");
         const head = resolveOutcome(headRun.report, seed.file, seed.name, "head");

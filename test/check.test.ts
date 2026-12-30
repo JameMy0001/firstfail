@@ -127,6 +127,17 @@ describe('runCheck integration (vitest)', () => {
     expect(res.cases[0]).toMatchObject({ base: 'RED', head: 'RED', status: 'BROKEN' });
   }, 90000);
 
+  it('ERROR instead of false PROVEN when duplicate test names hide a failing changed test', async () => {
+    const buggy = 'export function total(qty) { return qty * 100 + 1; }\n';
+    const old = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('same', () => { expect(total(2)).toBe(180); });\nit('same', () => { expect(total(1)).toBe(98); });\n";
+    const next = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('same', () => { expect(total(2)).toBe(180); });\nit('same', () => { expect(total(1)).toBe(99); });\n";
+    const dir = fixture({ 'src/cart.js': buggy, 'test/cart.test.js': old }, { 'src/cart.js': fixedCart, 'test/cart.test.js': next });
+    const res = await runCheck(opts(dir));
+    expect(res.verdict).toBe('ERROR');
+    expect(res.exitCode).toBe(2);
+    expect(res.reason).toContain('duplicate');
+  }, 90000);
+
   it('NO_TESTS when only source changes or only helpers/fixtures are added, honoring ifNoTests', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'tests/helpers.js': 'export const x = 1;\n' });
     expect((await runCheck(opts(dir))).verdict).toBe('NO_TESTS');
