@@ -4771,7 +4771,12 @@ var nodeTestAdapter = {
     "--test-reporter=junit",
     `--test-reporter-destination=${reportPath}`
   ],
-  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir)
+  parseReport: async (reportPath, repoDir) => parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir),
+  noReport: ({ stderr, exitCode, testFiles }) => {
+    if (exitCode === 0) return null;
+    const message = stderr.trim().slice(-1e3) || "node --test exited without writing a JUnit report";
+    return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
+  }
 };
 
 // src/runners/index.ts

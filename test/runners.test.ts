@@ -260,6 +260,20 @@ describe('detect', () => {
       '--test-reporter-destination=/tmp/r.xml',
     ]);
   });
+
+  it('reports node --test module load failures as file errors', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const report = nodeTestAdapter.noReport?.({
+      stderr: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/test/nope.mjs' imported from /repo/test/broken.test.mjs",
+      exitCode: 1,
+      testFiles: ['test/broken.test.mjs'],
+    });
+    expect(report).not.toBeNull();
+    expect(report?.cases).toEqual([]);
+    expect(report?.fileErrors).toEqual([
+      { file: 'test/broken.test.mjs', message: expect.stringContaining('ERR_MODULE_NOT_FOUND') },
+    ]);
+  });
   it('detects runner and package manager', async () => {
     const a = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }), 'pnpm-lock.yaml': '' });
     expect(await detectRunner(a, ['test/a.test.ts'])).toEqual({ runner: 'vitest', command: 'pnpm exec vitest run' });

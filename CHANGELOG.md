@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - Flag `describe.each`/`test.concurrent.each` (and other chained dynamic declarations) as ambiguous instead of misidentifying changed cases.
 - Flag multiline chained `.each`/`.for` dynamic declarations (for example `.each(...)` on its own line) as ambiguous.
 - Support the built-in `node --test` runner via `--test-cmd` (JUnit report parsing).
+- Treat `node --test` runs that exit without a JUnit report as file-level test errors instead of infrastructure errors.
 
 ## 0.2.0 - 2026-12-30
 
