@@ -119,6 +119,10 @@ async function main(): Promise<void> {
     argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, format);
     return;
   }
+  if (positionals.length > 1) {
+    argError(`unexpected argument: ${positionals[1]}`, format);
+    return;
+  }
   const ifNoTestsRaw = (values['if-no-tests'] ?? 'fail').trim().toLowerCase();
   if (ifNoTestsRaw !== 'pass' && ifNoTestsRaw !== 'fail') {
     argError('--if-no-tests must be "pass" or "fail"', format);

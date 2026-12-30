@@ -229,6 +229,18 @@ describe('CLI', () => {
     });
   });
 
+  it('rejects unexpected positional arguments after check', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', 'test/foo.test.js', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'unexpected argument: test/foo.test.js',
+    });
+  });
+
   it('rejects an invalid --timeout', () => {
     const bad = run(projectRoot, ['check', '--timeout', 'nope', '--json']);
     expect(bad.status).toBe(2);

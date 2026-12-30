@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Reject unexpected positional arguments after `check` (for example `firstfail check test/foo.test.js`) instead of silently ignoring them and running an unfiltered check.
 - Report a clear `ERROR` instead of a false `PROVEN` when a test file contains duplicate reported test names (for example two `it('same', ...)` tests) and only the first case was checked; duplicate names cannot be attributed uniquely to changed test blocks.
 - Parse `git diff` headers for files with spaces or quoted characters (and force explicit diff prefixes so `diff.noprefix`/`diff.mnemonicPrefix` config cannot hide added lines), restoring precise changed-case attribution for tests in such paths.
 - Resolve wrapper prefixes to the actual command before identifying the test runner, so runner names passed as options or arguments (for example `pytest -k vitest`, `jest -t vitest`, `mocha -g vitest`, or `pytest tests/vitest`) no longer misdetect the runner and select the wrong reporter adapter.
