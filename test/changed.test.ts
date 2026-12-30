@@ -422,4 +422,25 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('finds fit/xit/fdescribe/xdescribe blocks', () => {
+    const src = [
+      "describe('d', () => {",
+      "  fit('focused', () => { expect(1).toBe(1); });",
+      "  xit('skipped', () => { expect(1).toBe(1); });",
+      "  fdescribe('inner', () => {",
+      "    it('works', () => {});",
+      "  });",
+      "  xdescribe('xinner', () => {",
+      "    it('nope', () => {});",
+      "  });",
+      "});",
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', src, 'vitest')).toEqual([
+      { name: 'd focused', startLine: 2, endLine: 2 },
+      { name: 'd skipped', startLine: 3, endLine: 3 },
+      { name: 'd inner works', startLine: 5, endLine: 5 },
+      { name: 'd xinner nope', startLine: 8, endLine: 8 },
+    ]);
+  });
+
 });

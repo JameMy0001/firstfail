@@ -275,14 +275,14 @@ function hookFailureLine(content, failureMessage, file) {
 }
 
 // src/changed.ts
-var JS_DECL = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
-var JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+var JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
+var JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.+?)\2/;
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
-var DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
-var DYNAMIC_NAME = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
-var COMPUTED_NAME = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_$([\d!+-]/;
-var CONCAT_NAME = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
+var DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
+var DYNAMIC_NAME = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
+var COMPUTED_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_$([\d!+-]/;
+var CONCAT_NAME = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(?:\\.|(?!\1).)*\1\s*[+]/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;
@@ -357,7 +357,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
@@ -372,7 +372,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test|specify)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
@@ -399,7 +399,7 @@ function findDynamicDeclarations(runner, added, content) {
     const next2 = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? (lines[i + 2] ?? "").trim() : "";
     const joined1 = lines[i] + " " + next1;
     const joined2 = next2 ? lines[i] + " " + next2 : joined1;
-    const openerOnly = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
+    const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
     const isDynamic = DYNAMIC.test(stripLine(lines[i])) || DYNAMIC_NAME.test(lines[i]) || COMPUTED_NAME.test(lines[i]) || CONCAT_NAME.test(lines[i]) || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2));
     if (!isDynamic) continue;
     const startLine = i + 1;

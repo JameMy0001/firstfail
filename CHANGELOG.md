@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Recognize `fit`/`xit`/`xtest`/`xspecify` and `fdescribe`/`xdescribe` aliases when detecting changed JS/TS test blocks.
+
 - Clarified the auto-detection error when a changed JS/TS test file has no vitest/jest/mocha dependency in `package.json`.
 - Clarified the error when `--test-cmd` points to a wrapper script (for example `npm test`) instead of the runner command.
 - Flag `describe.each`/`test.concurrent.each` (and other chained dynamic declarations) as ambiguous instead of misidentifying changed cases.
