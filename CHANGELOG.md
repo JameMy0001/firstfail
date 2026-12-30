@@ -43,6 +43,7 @@ All notable changes to this project are documented here.
 - Avoid treating named hook calls like `test.beforeEach('setup', ...)` / `test.afterAll('cleanup', ...)` as test-case blocks (prevents false changed-test attribution).
 - Detect JS/TS test declarations when a `/* ... */` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when the opener line contains a `/* ... */` block comment and the test name is on the next line.
+- Detect JS/TS test declarations when multiple blank/comment separator lines appear between the opener and the test name line.
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when a `//` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when an inline block comment appears before the test name (e.g. `it(/* name */ '...')`).

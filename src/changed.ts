@@ -83,11 +83,13 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
       const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
-      if (open && i + 1 < lines.length) {
-        m = JS_DESC.exec(lines[i] + ' ' + lines[i + 1].trim());
-        const next1 = lines[i + 1].trim();
-        if (!m && (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && i + 2 < lines.length) {
-          m = JS_DESC.exec(lines[i] + ' ' + lines[i + 2].trim());
+      if (open) {
+        for (let k = 1; k <= 3 && i + k < lines.length; k++) {
+          const next = lines[i + k].trim();
+          m = JS_DESC.exec(lines[i] + ' ' + next);
+          if (m) break;
+          if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
+          m = null;
         }
       }
     }
@@ -98,11 +100,13 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
       const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
-      if (open && i + 1 < lines.length) {
-        m = JS_DECL.exec(lines[i] + ' ' + lines[i + 1].trim());
-        const next1 = lines[i + 1].trim();
-        if (!m && (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && i + 2 < lines.length) {
-          m = JS_DECL.exec(lines[i] + ' ' + lines[i + 2].trim());
+      if (open) {
+        for (let k = 1; k <= 3 && i + k < lines.length; k++) {
+          const next = lines[i + k].trim();
+          m = JS_DECL.exec(lines[i] + ' ' + next);
+          if (m) break;
+          if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
+          m = null;
         }
       }
     }
@@ -127,11 +131,13 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
       const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
-      if (open && i + 1 < lines.length) {
-        m = JS_DESC.exec(lines[i] + ' ' + lines[i + 1].trim());
-        const next1 = lines[i + 1].trim();
-        if (!m && (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && i + 2 < lines.length) {
-          m = JS_DESC.exec(lines[i] + ' ' + lines[i + 2].trim());
+      if (open) {
+        for (let k = 1; k <= 3 && i + k < lines.length; k++) {
+          const next = lines[i + k].trim();
+          m = JS_DESC.exec(lines[i] + ' ' + next);
+          if (m) break;
+          if (next !== '' && !next.startsWith('//') && !next.startsWith('/*')) { m = null; break; }
+          m = null;
         }
       }
     }
@@ -147,14 +153,16 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
   for (let i = 0; i < lines.length; i++) {
     const next1 = (lines[i + 1] ?? '').trim();
     const next2 = (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) ? (lines[i + 2] ?? '').trim() : '';
+    const next3 = ((next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) && (next2 === '' || next2.startsWith('//') || next2.startsWith('/*'))) ? (lines[i + 3] ?? '').trim() : '';
     const joined1 = lines[i] + ' ' + next1;
     const joined2 = next2 ? lines[i] + ' ' + next2 : joined1;
+    const joined3 = next3 ? lines[i] + ' ' + next3 : joined2;
     const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
     const isDynamic = DYNAMIC.test(stripLine(lines[i]))
       || DYNAMIC_NAME.test(lines[i])
       || COMPUTED_NAME.test(lines[i])
       || CONCAT_NAME.test(lines[i])
-      || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2)));
+      || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || DYNAMIC_NAME.test(joined3) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || COMPUTED_NAME.test(joined3) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2) || CONCAT_NAME.test(joined3)));
     if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;

@@ -709,4 +709,21 @@ describe('identifyChangedCases', () => {
     expect(result.ambiguous).toEqual([]);
     expect(result.cases.map((c) => c.name)).toEqual(['d works']);
   });
+
+  it('finds JS test blocks when blank and comment lines separate opener and name', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it(",
+      "",
+      "    // comment",
+      "    'name',",
+      "    () => { expect(1).toBe(1); }",
+      "  );",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd name', startLine: 2, endLine: 7 },
+    ]);
+  });
 });
