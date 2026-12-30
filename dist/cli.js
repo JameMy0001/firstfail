@@ -5161,7 +5161,7 @@ function runnerFromCommand(cmd) {
   if (has("vitest")) return "vitest";
   if (has("jest")) return "jest";
   if (has("mocha")) return "mocha";
-  if (has("pytest")) return "pytest";
+  if (has("pytest") || has("py.test")) return "pytest";
   return null;
 }
 async function readPackageJson(dir) {

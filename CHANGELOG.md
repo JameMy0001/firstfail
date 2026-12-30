@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Recognize `py.test` / `py.test.exe` command forms as pytest when detecting the test runner.
+
 - Detect JS/TS test and describe declarations when the call parenthesis/name is placed on the next line after the test keyword (e.g. `it` followed by `('name', ...)`).
 
 - Avoid misdetecting the test runner when a file-path argument contains another runner name (e.g. `npx jest .../vitest-migration.test.ts` is detected as jest, not vitest).
