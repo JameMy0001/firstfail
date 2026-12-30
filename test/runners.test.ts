@@ -246,6 +246,14 @@ describe('detect', () => {
     expect(runnerFromCommand('npm test')).toBeNull();
   });
 
+  it('recognizes python and pytest command variants', () => {
+    expect(runnerFromCommand('python -m pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('python3.12 -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('py -3 -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('C:\\\\Python312\\\\python.exe -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('/usr/bin/pytest')).toBe('pytest');
+  });
+
   it('recognizes node --test commands', () => {
     expect(runnerFromCommand('node --test')).toBe('node-test');
     expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');
