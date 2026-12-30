@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Detect JS/TS test and describe declarations with empty string names (e.g. `it('', ...)`) instead of silently skipping them.
 
 - Detect JS/TS test and describe declarations that use TypeScript generic type arguments (e.g. `it<Type>('name', ...)`) instead of silently skipping them.
 

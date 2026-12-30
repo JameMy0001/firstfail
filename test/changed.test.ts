@@ -778,4 +778,23 @@ describe('identifyChangedCases', () => {
       { name: 'd typed obj', startLine: 5, endLine: 7 },
     ]);
   });
+
+  it('finds JS test blocks with empty string names', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it('', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "  test(\"\", () => {",
+      "    expect(2).toBe(2);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    const blocks = findTestBlocks('x.test.ts', content, 'vitest');
+    expect(blocks).toEqual([
+      { name: 'd ', startLine: 2, endLine: 4 },
+      { name: 'd ', startLine: 5, endLine: 7 },
+    ]);
+  });
 });
