@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Avoid treating Playwright config/utility calls like `test.use(...)` / `test.slow(...)` as test-case blocks (prevents false changed-test attribution).
+- When a modified/renamed JS/TS or pytest test file has no added diff lines, conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
 
 - Detect JS/TS test and describe declarations prefixed with `return`/`await`/`void`/`export` (e.g. `return it('name', ...)`) instead of silently skipping them.
 

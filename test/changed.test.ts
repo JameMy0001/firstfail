@@ -437,6 +437,22 @@ describe('identifyChangedCases', () => {
     expect(result.cases.map((c) => c.name).sort()).toEqual(['test_one', 'test_two']);
   });
 
+  it('falls back to all file tests when a modified JS test file has no added lines', () => {
+    const content = "describe('cart', () => {\n  it('a', () => { expect(1).toBe(1); });\n  it('b', () => { expect(2).toBe(2); });\n});\n";
+    const result = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: [{ path: 'test/cart.test.ts', status: 'modified' }],
+      addedLines: new Map([['test/cart.test.ts', new Set<number>()]]),
+      headContents: new Map([['test/cart.test.ts', content]]),
+      headReport: { cases: [
+        { file: 'test/cart.test.ts', name: 'cart a', outcome: { kind: 'PASS' } },
+        { file: 'test/cart.test.ts', name: 'cart b', outcome: { kind: 'PASS' } },
+      ], fileErrors: [] },
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name).sort()).toEqual(['cart a', 'cart b']);
+  });
+
   it('does not flag parent describe when only child test name is a dynamic template literal', () => {
     const content = "describe('math', () => {\n  it(`adds ${n}`, () => { expect(1).toBe(1); });\n});\n";
     const msgs = findDynamicDeclarations('vitest', new Set([2]), content);

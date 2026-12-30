@@ -661,7 +661,8 @@ function identifyChangedCases(input) {
       }
     }
     const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
-    if (touchedOutsideAllScopes && !hadAmbiguous) {
+    const noAddedLines = added.size === 0;
+    if ((touchedOutsideAllScopes || noAddedLines) && !hadAmbiguous) {
       for (const c of fileCases) pushCase(tf.path, c.name);
     }
   }
