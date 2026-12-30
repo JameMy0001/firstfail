@@ -6125,12 +6125,12 @@ async function runCheck(opts) {
       }
       const cmdTokens = splitCommand(testCmdArg);
       const norm = (s) => s.replace(/\\/g, "/");
-      const explicitTestFile = testPaths.find(
-        (p) => cmdTokens.some((t) => {
-          const n = norm(t);
-          return n === norm(p) || n === `./${norm(p)}`;
-        })
-      );
+      const repoTestAbs = testPaths.map((p) => resolve3(cwd, norm(p)));
+      const explicitTestFile = cmdTokens.some((t) => {
+        const n = norm(t);
+        if (n === "") return false;
+        return repoTestAbs.includes(resolve3(cwd, n));
+      });
       if (explicitTestFile) {
         return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);
       }

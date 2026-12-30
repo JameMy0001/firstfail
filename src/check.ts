@@ -212,14 +212,16 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       }
       // The runner appends the changed test files itself. An explicit path in
       // the command would run the same file twice and report duplicate cases.
+      // Compare resolved paths so absolute repo paths and normalized relative
+      // forms (e.g. `test/../test/cart.test.js`) are rejected too.
       const cmdTokens = splitCommand(testCmdArg);
       const norm = (s: string): string => s.replace(/\\/g, '/');
-      const explicitTestFile = testPaths.find((p) =>
-        cmdTokens.some((t) => {
-          const n = norm(t);
-          return n === norm(p) || n === `./${norm(p)}`;
-        }),
-      );
+      const repoTestAbs = testPaths.map((p) => resolve(cwd, norm(p)));
+      const explicitTestFile = cmdTokens.some((t) => {
+        const n = norm(t);
+        if (n === '') return false;
+        return repoTestAbs.includes(resolve(cwd, n));
+      });
       if (explicitTestFile) {
         return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);
       }

@@ -212,6 +212,17 @@ describe('runCheck integration (vitest)', () => {
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);
 
+  it('rejects --test-cmd with absolute or normalized changed test paths', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    const abs = join(dir, 'test/cart.test.js');
+    for (const cmd of [`node --test ${abs}`, 'node --test test/../test/cart.test.js', 'node --test ./test//cart.test.js']) {
+      const res = await runCheck({ ...opts(dir), testCmd: cmd });
+      expect(res.verdict, cmd).toBe('ERROR');
+      expect(res.reason, cmd).toContain('do not pass explicit test files');
+    }
+    expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
+  }, 90000);
+
   it('rejects --test-cmd with unbalanced quotes', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     for (const cmd of ['ava "foo', "ava 'foo"]) {
