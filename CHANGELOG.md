@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Distinguish Node's boolean `-c`/`--check` script mode from the value-taking `-C`/`--conditions` option during runner detection, so `node -c script.js --test` is rejected as a script invocation while `node -C production --test` still selects the node test runner.
 - Preserve the `.py` extension when deriving pytest file paths from file-like test names (for example `tests.test_x.py` now maps to `tests/test_x.py` instead of `tests/test_x/py`).
 - Treat a whitespace-only `--cwd`/`cwd` option as the current directory instead of resolving to a directory literally named with spaces.
 - Ignore comment markers (`/*`, `//`) inside JavaScript regex literals when stripping source, so tests following a regex such as `/[/*]/` are still detected as changed cases instead of producing false `ERROR` verdicts.

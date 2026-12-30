@@ -43,7 +43,7 @@ const RUN_VALUE_FLAGS = new Set([
 ]);
 const CONDA_VALUE_FLAGS = new Set(['-n', '--name', '-p', '--prefix', '--cwd', '--target-prefix']);
 const NODE_VALUE_FLAGS = new Set([
-  '-r', '--require', '--import', '--loader', '--experimental-loader', '-c', '--conditions', '--input-type',
+  '-r', '--require', '--import', '--loader', '--experimental-loader', '--conditions', '--input-type',
   '--es-module-specifier-resolution', '--experimental-specifier-resolution', '--experimental-default-type',
   '--test-reporter', '--test-reporter-destination', '--test-name-pattern', '--test-skip-pattern',
   '--test-shard', '--test-global-setup', '--test-concurrency', '--test-timeout', '--test-coverage-exclude',
@@ -104,18 +104,19 @@ function pytestToken(token: string): boolean {
 }
 
 // First positional argument to node, or null when node only runs inline code / no script.
-function nodeScriptToken(tokens: string[], nodeIdx: number): string | null {
+function nodeScriptToken(tokens: string[], nodeIdx: number, rawTokens: string[]): string | null {
   for (let i = nodeIdx + 1; i < tokens.length; i++) {
     const token = tokens[i] ?? '';
+    const raw = rawTokens[i] ?? token;
     if (token === '--') return tokens[i + 1] ?? null;
     if (
       token === '-e' || token === '--eval' || token === '-p' || token === '--print'
-      || token === '-c' || token === '--check' || token === '-i' || token === '--interactive'
+      || raw === '-c' || token === '--check' || token === '-i' || token === '--interactive'
       || token === '-v' || token === '--version' || token === '-h' || token === '--help'
     ) return null;
     if (token.startsWith('-')) {
       if (token.includes('=')) continue;
-      if (NODE_VALUE_FLAGS.has(token)) i++;
+      if (NODE_VALUE_FLAGS.has(token) || raw === '-C') i++;
       continue;
     }
     return token;
@@ -128,10 +129,12 @@ function runnerFromPython(moduleToken: string): RunnerId | null {
 }
 
 export function runnerFromCommand(cmd: string): RunnerId | null {
-  const rawTokens = splitCommand(cmd.toLowerCase());
   // Ignore env-assignment tokens (FOO=bar) so path-valued env vars don't get
   // misidentified as runner executables (e.g. PATH=/usr/bin/node --test).
-  const tokens = rawTokens.filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t));
+  // Keep original case alongside lowercased tokens so short flags such as
+  // node's value-taking `-C` (--conditions) stay distinct from boolean `-c`.
+  const rawTokens = splitCommand(cmd).filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t));
+  const tokens = rawTokens.map((t) => t.toLowerCase());
   const isRunnerCommand = (token: string) =>
     isNodeToken(token) || pythonToken(token) || pytestToken(token) || jsRunnerToken(token) !== null;
 
@@ -187,7 +190,7 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
         if (t.startsWith('-')) {
           const eq = t.indexOf('=');
           const flag = eq >= 0 ? t.slice(0, eq) : t;
-          if (eq < 0 && NODE_VALUE_FLAGS.has(flag)) i++; // skip option value
+          if (eq < 0 && (NODE_VALUE_FLAGS.has(flag) || rawTokens[i] === '-C')) i++; // skip option value
           continue;
         }
         // positional arg before --test: script path or other program arg => not test-runner invocation
@@ -196,7 +199,7 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
       }
       if (!isScriptMode) return 'node-test';
     }
-    const script = nodeScriptToken(tokens, idx);
+    const script = nodeScriptToken(tokens, idx, rawTokens);
     if (script) {
       const runner = jsRunnerToken(baseToken(script));
       if (runner) return runner;

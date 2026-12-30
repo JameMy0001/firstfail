@@ -386,6 +386,16 @@ describe('detect', () => {
     expect(runnerFromCommand('node -- script.mjs --test')).toBeNull();
   });
 
+  it('does not treat node --check script mode as node --test', () => {
+    expect(runnerFromCommand('node -c script.js --test')).toBeNull();
+    expect(runnerFromCommand('node -c script.js')).toBeNull();
+    expect(runnerFromCommand('node --check script.js --test')).toBeNull();
+    expect(runnerFromCommand('node -C production --test')).toBe('node-test');
+    expect(runnerFromCommand('node -C=production --test')).toBe('node-test');
+    expect(runnerFromCommand('node -C production script.js')).toBeNull();
+    expect(runnerFromCommand('node -C production vitest.mjs')).toBe('vitest');
+  });
+
   it('does not confuse node --test with runner names inside file paths', () => {
     expect(runnerFromCommand('node --test test/cart.vitest.test.mjs')).toBe('node-test');
     expect(runnerFromCommand('node --test test/cart.mocha.test.mjs')).toBe('node-test');

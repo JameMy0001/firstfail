@@ -5391,7 +5391,6 @@ var NODE_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--import",
   "--loader",
   "--experimental-loader",
-  "-c",
   "--conditions",
   "--input-type",
   "--es-module-specifier-resolution",
@@ -5466,14 +5465,15 @@ function pythonToken(token) {
 function pytestToken(token) {
   return /^(?:pytest|py\.test)(?:[-_]\d[\w.]*)?(?:\.(?:cmd|exe|js|mjs|cjs|ps1))?$/.test(token);
 }
-function nodeScriptToken(tokens, nodeIdx) {
+function nodeScriptToken(tokens, nodeIdx, rawTokens) {
   for (let i = nodeIdx + 1; i < tokens.length; i++) {
     const token = tokens[i] ?? "";
+    const raw = rawTokens[i] ?? token;
     if (token === "--") return tokens[i + 1] ?? null;
-    if (token === "-e" || token === "--eval" || token === "-p" || token === "--print" || token === "-c" || token === "--check" || token === "-i" || token === "--interactive" || token === "-v" || token === "--version" || token === "-h" || token === "--help") return null;
+    if (token === "-e" || token === "--eval" || token === "-p" || token === "--print" || raw === "-c" || token === "--check" || token === "-i" || token === "--interactive" || token === "-v" || token === "--version" || token === "-h" || token === "--help") return null;
     if (token.startsWith("-")) {
       if (token.includes("=")) continue;
-      if (NODE_VALUE_FLAGS.has(token)) i++;
+      if (NODE_VALUE_FLAGS.has(token) || raw === "-C") i++;
       continue;
     }
     return token;
@@ -5484,8 +5484,8 @@ function runnerFromPython(moduleToken) {
   return pytestToken(moduleToken) ? "pytest" : null;
 }
 function runnerFromCommand(cmd) {
-  const rawTokens = splitCommand(cmd.toLowerCase());
-  const tokens = rawTokens.filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t));
+  const rawTokens = splitCommand(cmd).filter((t) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(t));
+  const tokens = rawTokens.map((t) => t.toLowerCase());
   const isRunnerCommand = (token) => isNodeToken(token) || pythonToken(token) || pytestToken(token) || jsRunnerToken(token) !== null;
   let idx = 0;
   while (idx < tokens.length) {
@@ -5542,7 +5542,7 @@ function runnerFromCommand(cmd) {
         if (t.startsWith("-")) {
           const eq = t.indexOf("=");
           const flag = eq >= 0 ? t.slice(0, eq) : t;
-          if (eq < 0 && NODE_VALUE_FLAGS.has(flag)) i++;
+          if (eq < 0 && (NODE_VALUE_FLAGS.has(flag) || rawTokens[i] === "-C")) i++;
           continue;
         }
         isScriptMode = true;
@@ -5550,7 +5550,7 @@ function runnerFromCommand(cmd) {
       }
       if (!isScriptMode) return "node-test";
     }
-    const script = nodeScriptToken(tokens, idx);
+    const script = nodeScriptToken(tokens, idx, rawTokens);
     if (script) {
       const runner = jsRunnerToken(baseToken(script));
       if (runner) return runner;
