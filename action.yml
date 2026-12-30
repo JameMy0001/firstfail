@@ -89,10 +89,13 @@ runs:
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
+        # Use a random delimiter so a reason containing a fixed delimiter line
+        # cannot truncate the multiline output or inject later GITHUB_OUTPUT keys.
+        REASON_DELIM="__FIRSTFAIL_EOF_$(node -e 'console.log(require("crypto").randomBytes(16).toString("hex"))')"
         {
-          echo "reason<<__FIRSTFAIL_EOF__"
+          echo "reason<<$REASON_DELIM"
           echo "$reason"
-          echo "__FIRSTFAIL_EOF__"
+          echo "$REASON_DELIM"
         } >> "$GITHUB_OUTPUT"
         echo "schema-version=$schemaVersion" >> "$GITHUB_OUTPUT"
         echo "changed-count=$changedCount" >> "$GITHUB_OUTPUT"

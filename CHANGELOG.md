@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Use a random heredoc delimiter when writing the multiline `reason` GitHub Action output, so a reason containing a fixed delimiter line cannot truncate it or inject later output keys.
 - Fix character skipping around template literal `${...}` interpolations in call-end detection; a spaced interpolation could leave the template open and make every following `describe` run to the end of the file.
 - Track template literal `${...}` interpolation when finding call end lines, so a backtick or parenthesis inside an interpolation can no longer end a `describe` block early and drop its ancestor title.
 - Treat backtick test names containing `${` as dynamic rather than matching a bogus static name that stops at a backtick inside the interpolation.

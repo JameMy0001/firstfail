@@ -46,4 +46,11 @@ describe('action.yml', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
     expect(action).toContain("changedCount=${changedCount:-0}");
   });
+
+  it('uses a random heredoc delimiter for the reason output', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('randomBytes(16)');
+    expect(action).toContain('reason<<$REASON_DELIM');
+    expect(action).not.toContain('reason<<__FIRSTFAIL_EOF__');
+  });
 });
