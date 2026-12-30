@@ -515,4 +515,24 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('treats test.describe.only/skip as describe scopes, not test cases', () => {
+    const content = [
+      "test.describe.only('group', () => {",
+      "  test('works', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      "test.describe.skip('other', () => {",
+      "  test('nope', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'group works', startLine: 2, endLine: 4 },
+      { name: 'other nope', startLine: 7, endLine: 9 },
+    ]);
+  });
+
 });
