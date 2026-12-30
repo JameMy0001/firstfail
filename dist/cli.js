@@ -5479,6 +5479,9 @@ async function runCheck(opts) {
     const testPaths = testFiles.map((f) => f.path);
     let runs;
     if (testCmdArg) {
+      if (/[\r\n]/.test(testCmdArg)) {
+        return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
+      }
       const shellOp = splitCommand(testCmdArg).find(
         (t) => t === "&&" || t === "||" || t === "|" || t === "|&" || t === ";" || t === ">" || t === ">>" || t === "<" || t === "<<" || /^[0-9]+>>?$/.test(t) || /^&>>?$/.test(t) || /^\d*>&\d+$/.test(t) || /^\d*<>/.test(t)
       );

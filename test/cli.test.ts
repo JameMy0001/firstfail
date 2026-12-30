@@ -181,6 +181,22 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout).reason).toMatch('shell operators');
   });
 
+  it('rejects multiline --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node --test\nrm -rf /', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch(/single line|newline|control character/i);
+  });
+
   it('reports mixed Python/JS changed test files clearly', () => {
     const dir = createRepo({
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",

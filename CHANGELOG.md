@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Reject multiline `--test-cmd` values with a clear single-line command error.
 - Also reject shell redirection tokens (`>`, `2>&1`, etc.) in `--test-cmd` as unsupported shell syntax.
 - Ignore leading env-assignment tokens during runner command detection so path-valued env vars (for example `PATH=/usr/bin/node --test`) are not misidentified as runner executables.
 - Reject `--test-cmd` values containing shell operators (`&&`, `||`, `|`, `;`) with a clear error instead of mis-detecting/running them as a single runner command.

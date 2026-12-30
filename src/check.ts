@@ -106,6 +106,9 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     }
     let runs: PlannedRun[];
     if (testCmdArg) {
+      if (/[\r\n]/.test(testCmdArg)) {
+        return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
+      }
       const shellOp = splitCommand(testCmdArg).find((t) =>
         t === '&&' || t === '||' || t === '|' || t === '|&' || t === ';' ||
         t === '>' || t === '>>' || t === '<' || t === '<<' ||
