@@ -225,6 +225,7 @@ exit "$status"
 - firstfail does not install dependencies or provision services. Missing tools, databases, or environment variables surface as `LOAD_ERROR` or `ERROR`.
 - Only committed changes between base and head are checked; uncommitted working-tree changes are ignored.
 - If the base worktree lacks dependencies or config that only exist on head, the base run is a load error rather than proof.
+- Wrappers like `npm test` / `yarn test` / `pnpm test` / `bun test` / `make` / `just` are not supported as `--test-cmd`; pass the runner command itself.
 
 ## Security
 
