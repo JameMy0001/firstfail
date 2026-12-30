@@ -5121,26 +5121,34 @@ function resolveFilePath(fileAttr, repoDir) {
   }
   return rel.replace(/\\/g, "/");
 }
-function parsePytestJunit(xml, repoDir) {
+function parsePytestJunit(xml, repoDir, opts = {}) {
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
   const doc = parser.parse(xml);
   const suites = [];
   if (doc.testsuites && typeof doc.testsuites === "object") {
     const ts = doc.testsuites;
-    suites.push(...toArray(ts.testsuite));
     const direct = toArray(ts.testcase);
-    if (direct.length > 0) suites.push({ testcase: direct, "@_name": attr(ts, "name"), "@_file": attr(ts, "file") });
+    if (direct.length > 0) suites.push({ testcase: direct });
+    suites.push(...toArray(ts.testsuite));
   } else if (doc.testsuite) {
     suites.push(...toArray(doc.testsuite));
   }
   const cases = [];
   const fileErrors = [];
-  for (const suite of suites) {
+  const visitSuite = (suite, ancestors) => {
+    const suiteName = attr(suite, "name");
+    const chain = opts.suitePrefix && suiteName ? [...ancestors, suiteName] : ancestors;
+    const prefix = opts.suitePrefix && chain.length > 0 ? `${chain.join(" ")} ` : "";
     for (const tc of toArray(suite.testcase)) {
       const rawName = attr(tc, "name");
       const classname = attr(tc, "classname");
-      const cls = classname ? classname.split(".").pop() ?? "" : "";
-      const name = /^[A-Z]/.test(cls) ? `${cls}::${rawName}` : rawName;
+      let name;
+      if (opts.suitePrefix) {
+        name = `${prefix}${rawName}`;
+      } else {
+        const cls = classname ? classname.split(".").pop() ?? "" : "";
+        name = /^[A-Z]/.test(cls) ? `${cls}::${rawName}` : rawName;
+      }
       const fileAttr = attr(tc, "file");
       const file = fileAttr ? resolveFilePath(fileAttr, repoDir) : deriveFile(classname, rawName);
       if (tc.failure !== void 0) {
@@ -5158,7 +5166,9 @@ function parsePytestJunit(xml, repoDir) {
         cases.push({ file, name, outcome: { kind: "PASS" } });
       }
     }
-  }
+    for (const nested of toArray(suite.testsuite)) visitSuite(nested, chain);
+  };
+  for (const suite of suites) visitSuite(suite, []);
   return { cases, fileErrors };
 }
 var pytestAdapter = {
@@ -5183,7 +5193,7 @@ var nodeTestAdapter = {
     ...testFiles
   ],
   parseReport: async (reportPath, repoDir, testFiles) => {
-    const report = parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir);
+    const report = parsePytestJunit(await readFile4(reportPath, "utf8"), repoDir, { suitePrefix: true });
     if (testFiles && testFiles.length === 1) {
       const only = testFiles[0];
       report.cases = report.cases.map((c) => ({ ...c, file: only }));

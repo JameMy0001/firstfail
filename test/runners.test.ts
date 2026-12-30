@@ -374,6 +374,50 @@ describe('detect', () => {
     ]);
   });
 
+  it('parses nested node --test suites into describe-qualified names', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="top level" time="0.001" classname="test" file="${join(dir, 'test/cart.test.mjs')}"/>
+	<testsuite name="Cart" time="0.002" tests="2">
+		<testcase name="pays" time="0.001" classname="Cart" file="${join(dir, 'test/cart.test.mjs')}"/>
+		<testsuite name="inner suite" time="0.001" tests="1">
+			<testcase name="fails" time="0.001" classname="Cart.inner suite" file="${join(dir, 'test/cart.test.mjs')}">
+				<failure type="testCodeFailure" message="boom">boom</failure>
+			</testcase>
+		</testsuite>
+	</testsuite>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'top level', 'PASS'],
+      ['test/cart.test.mjs', 'Cart pays', 'PASS'],
+      ['test/cart.test.mjs', 'Cart inner suite fails', 'RED'],
+    ]);
+  });
+
+  it('qualifies nested node --test cases when file attributes are missing', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="suite one" tests="1">
+		<testcase name="direct case" time="0.001" classname="test"/>
+		<testsuite name="inner suite" tests="1">
+			<testcase name="deep case" time="0.001" classname="test"/>
+		</testsuite>
+	</testsuite>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir, ['test/cart.test.mjs']);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'suite one direct case', 'PASS'],
+      ['test/cart.test.mjs', 'suite one inner suite deep case', 'PASS'],
+    ]);
+  });
+
   it('builds node --test args with junit reporter', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     expect(nodeTestAdapter.buildArgs(['test/a.test.mjs'], '/tmp/r.xml')).toEqual([

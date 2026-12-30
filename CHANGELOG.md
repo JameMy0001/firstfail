@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Parse nested `node --test` JUnit suites recursively and prefix case names with their `describe` ancestor names, matching changed-case attribution (fixes false `ERROR` verdicts for nested `describe` blocks and avoids dropping nested testcases).
 - Ignore pytest test/class declarations and block boundaries inside Python comments and multi-line strings (triple-quoted docstrings, embedded code samples) when attributing changed tests.
 - Ignore JS test-like declarations inside multi-line template literals when scanning test blocks (prevents false "cannot match changed test" errors on files that embed code samples in tests).
 - Attribute `node --test` JUnit cases to the only test file when the reporter omits the `file` attribute (Node 22), fixing `node --test` runs on Node 22.

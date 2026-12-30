@@ -12,7 +12,7 @@ export const nodeTestAdapter: RunnerAdapter = {
     ...testFiles,
   ],
   parseReport: async (reportPath, repoDir, testFiles) => {
-    const report = parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir);
+    const report = parsePytestJunit(await readFile(reportPath, 'utf8'), repoDir, { suitePrefix: true });
     // Node 22's JUnit reporter omits the `file` attribute (testcases only carry
     // classname="test"). When the run covered a single test file, attribute all
     // reported cases to it; with multiple files we cannot tell them apart.

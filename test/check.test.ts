@@ -404,4 +404,30 @@ describe('runCheck integration (node --test)', () => {
     expect(res.cases).toHaveLength(1);
     expect(res.cases[0]).toMatchObject({ file: 'test/cart.test.mjs', name: 'discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN' });
   }, 90000);
+
+  it('PROVEN: nested describe cases match their reported names', async () => {
+    const dir = fixture(
+      { 'src/cart.js': 'export function total(qty) { return qty * 100; }\n' },
+      {
+        'src/cart.js': 'export function total(qty) { return qty >= 2 ? qty * 90 : qty * 100; }\n',
+        'test/cart.test.mjs': [
+          "import { describe, it } from 'node:test';",
+          "import assert from 'node:assert/strict';",
+          "import { total } from '../src/cart.js';",
+          "describe('cart', () => {",
+          "  describe('discounts', () => {",
+          "    it('two or more', () => { assert.equal(total(2), 180); });",
+          '  });',
+          '});',
+          '',
+        ].join('\n'),
+      },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', testCmd: nodeTestCmd, timeoutMs: 60000 });
+    expect(res.verdict).toBe('PROVEN');
+    expect(res.cases).toHaveLength(1);
+    expect(res.cases[0]).toMatchObject({
+      file: 'test/cart.test.mjs', name: 'cart discounts two or more', base: 'RED', head: 'PASS', status: 'PROVEN',
+    });
+  }, 90000);
 });
