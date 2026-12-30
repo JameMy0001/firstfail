@@ -5032,7 +5032,7 @@ function runTests(opts) {
       active.delete(child);
       done({ report: emptyReport(), infraError: `failed to start test command: ${err.message}` });
     });
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       active.delete(child);
       if (settled) return;
       if (!existsSync5(opts.reportPath)) {
@@ -5047,9 +5047,10 @@ function runTests(opts) {
           return;
         }
         const detail = stderr.trim() || stdout.trim();
+        const exit = code === null ? `signal ${signal ?? "unknown"}` : `code ${code}`;
         done({
           report: emptyReport(),
-          infraError: `test runner exited with code ${code} without writing a report${detail ? `: ${detail}` : ""}`
+          infraError: `test runner exited with ${exit} without writing a report${detail ? `: ${detail}` : ""}`
         });
         return;
       }

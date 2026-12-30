@@ -96,7 +96,7 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       active.delete(child);
       done({ report: emptyReport(), infraError: `failed to start test command: ${err.message}` });
     });
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       active.delete(child);
       if (settled) return;
       if (!existsSync(opts.reportPath)) {
@@ -111,9 +111,10 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
           return;
         }
         const detail = stderr.trim() || stdout.trim();
+        const exit = code === null ? `signal ${signal ?? 'unknown'}` : `code ${code}`;
         done({
           report: emptyReport(),
-          infraError: `test runner exited with code ${code} without writing a report${detail ? `: ${detail}` : ''}`,
+          infraError: `test runner exited with ${exit} without writing a report${detail ? `: ${detail}` : ''}`,
         });
         return;
       }

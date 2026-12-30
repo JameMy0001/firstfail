@@ -320,4 +320,23 @@ describe('runTests infra errors', () => {
     expect(result.infraError).toContain('boom-out');
     expect(result.report.cases).toEqual([]);
   });
+
+  it('reports a clean message when runner is killed by signal without a report', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'firstfail-exec-'));
+    writeFileSync(join(dir, 'signal.mjs'), "process.kill(process.pid, 'SIGTERM'); setInterval(() => {}, 1000);\n");
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} signal.mjs`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: [],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.infraError).toContain('without writing a report');
+    expect(result.infraError).toContain('signal SIGTERM');
+    expect(result.infraError).not.toContain('code null');
+    expect(result.report.cases).toEqual([]);
+  });
 });
