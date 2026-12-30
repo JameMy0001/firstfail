@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Treat `node -- ...` option terminator correctly in runner detection so `node -- --test` / `node -- script.mjs --test` are not misdetected as the `node --test` runner.
 - Reject multiline `--test-cmd` values with a clear single-line command error.
 - Also reject shell redirection tokens (`>`, `2>&1`, etc.) in `--test-cmd` as unsupported shell syntax.
 - Ignore leading env-assignment tokens during runner command detection so path-valued env vars (for example `PATH=/usr/bin/node --test`) are not misidentified as runner executables.

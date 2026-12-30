@@ -5164,6 +5164,10 @@ function runnerFromCommand(cmd) {
       for (let i = nodeIdx + 1; i < testIdx; i++) {
         const t = tokens[i] ?? "";
         if (t === "") continue;
+        if (t === "--") {
+          isScriptMode = true;
+          break;
+        }
         if (t === "-e" || t === "--eval" || t === "-p" || t === "--print" || t.startsWith("--eval=") || t.startsWith("--print=")) {
           isScriptMode = true;
           break;

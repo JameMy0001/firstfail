@@ -316,6 +316,8 @@ describe('detect', () => {
     expect(runnerFromCommand('node -p "1" --test')).toBeNull();
     expect(runnerFromCommand('node --loader tsx script.ts --test')).toBeNull();
     expect(runnerFromCommand('node --experimental-strip-types script.ts --test')).toBeNull();
+    expect(runnerFromCommand('node -- --test')).toBeNull();
+    expect(runnerFromCommand('node -- script.mjs --test')).toBeNull();
   });
 
   it('does not confuse node --test with runner names inside file paths', () => {

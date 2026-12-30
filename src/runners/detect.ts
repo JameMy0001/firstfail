@@ -47,6 +47,7 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
       for (let i = nodeIdx + 1; i < testIdx; i++) {
         const t = tokens[i] ?? '';
         if (t === '') continue;
+        if (t === '--') { isScriptMode = true; break; } // option terminator: following tokens are script args
         if (t === '-e' || t === '--eval' || t === '-p' || t === '--print' || t.startsWith('--eval=') || t.startsWith('--print=')) { isScriptMode = true; break; }
         if (t.startsWith('-')) {
           const eq = t.indexOf('=');
