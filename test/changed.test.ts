@@ -871,4 +871,21 @@ describe('identifyChangedCases', () => {
     ].join('\n');
     expect(findDynamicDeclarations('vitest', new Set([3, 4]), content).length).toBeGreaterThan(0);
   });
+
+  it('finds JS test blocks after return/void/await prefixes', () => {
+    const content = [
+      "describe('d', () => {",
+      "  return it('returned', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "  void test('voided', () => {",
+      "    expect(2).toBe(2);",
+      "  });",
+      "});",
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest').map((b) => b.name)).toEqual([
+      'd returned',
+      'd voided',
+    ]);
+  });
 });

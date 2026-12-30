@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Detect JS/TS test and describe declarations prefixed with `return`/`await`/`void`/`export` (e.g. `return it('name', ...)`) instead of silently skipping them.
+
 - Flag JS/TS test declarations whose name is a multiline template literal without a closing backtick on the same line as dynamic/ambiguous, preventing silent misses during changed-test detection.
 - Unescape JS/TS test and describe names when detecting changed test blocks, so escaped quotes (e.g. `it('it\\'s ok', ...)`) are matched correctly.
 - Ignore JS/TS test/describe declarations inside `/* ... */` block comments when detecting changed test blocks (prevents fake block matches from commented-out tests).
