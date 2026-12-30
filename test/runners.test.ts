@@ -135,6 +135,30 @@ describe('parseJsReport', () => {
     const report = parseJsReport(json, dir);
     expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart body fails', 'RED']]);
   });
+  it('does not match a hook frame from the same basename in another directory', () => {
+    const dir = tempTree({
+      'packages/b/test/cart.test.js': [
+        'function total(n) { return n * 10; }',
+        "describe('cart', () => {",
+        '  beforeEach(() => {',
+        '    expect(total(3)).toBe(180);',
+        '  });',
+        "  it('body fails', () => { expect(total(2)).toBe(180); });",
+        '});',
+      ].join('\n') + '\n',
+    });
+    const json = JSON.stringify({
+      testResults: [{
+        name: join(dir, 'packages/b/test/cart.test.js'), status: 'failed', message: '',
+        assertionResults: [
+          { fullName: 'cart body fails', ancestorTitles: ['cart'], title: 'body fails', status: 'failed',
+            failureMessages: [`Error\n    at Object.<anonymous> (${join(dir, 'packages/a/test/cart.test.js')}:4:24)`] },
+        ],
+      }],
+    });
+    const report = parseJsReport(json, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart body fails', 'RED']]);
+  });
 });
 
 describe('parsePytestJunit', () => {

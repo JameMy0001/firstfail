@@ -370,8 +370,9 @@ function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function hookFailureLine(content, failureMessage, file) {
-  const base = file.replace(/\\/g, "/").split("/").pop() ?? file;
-  const m = new RegExp(`(?:^|[^A-Za-z0-9_.-])${escapeRe(base)}:(\\d+):\\d+`).exec(failureMessage);
+  const normFile = file.replace(/\\/g, "/");
+  const normMessage = failureMessage.replace(/\\/g, "/");
+  const m = new RegExp(`(?:^|/)${escapeRe(normFile)}:(\\d+):\\d+`).exec(normMessage);
   if (!m) return null;
   const line = Number(m[1]);
   return findHookBlocks(content).some((b) => line >= b.startLine && line <= b.endLine) ? line : null;

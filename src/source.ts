@@ -121,10 +121,11 @@ function escapeRe(s: string): string {
 
 // If the first stack frame inside `file` points into a hook block, returns its line.
 export function hookFailureLine(content: string, failureMessage: string, file: string): number | null {
-  const base = file.replace(/\\/g, '/').split('/').pop() ?? file;
-  // Require a path boundary before the basename so `cart.test.js` does not
-  // match a frame from `mycart.test.js` (or another file sharing the suffix).
-  const m = new RegExp(`(?:^|[^A-Za-z0-9_.-])${escapeRe(base)}:(\\d+):\\d+`).exec(failureMessage);
+  const normFile = file.replace(/\\/g, '/');
+  const normMessage = failureMessage.replace(/\\/g, '/');
+  // Match the repo-relative path at a path boundary so `packages/b/test/cart.test.js`
+  // does not match a frame from `packages/a/test/cart.test.js` (or from `mycart.test.js`).
+  const m = new RegExp(`(?:^|/)${escapeRe(normFile)}:(\\d+):\\d+`).exec(normMessage);
   if (!m) return null;
   const line = Number(m[1]);
   return findHookBlocks(content).some((b) => line >= b.startLine && line <= b.endLine) ? line : null;

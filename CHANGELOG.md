@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Match hook stack frames by the full repo-relative path instead of only the basename, so a failure frame from a same-named test file in another directory is no longer misclassified as a hook load error.
 - Respect backslash-escaped whitespace, quotes, and shell metacharacters when splitting test commands and rejecting shell operators, while preserving Windows path separators.
 - Ignore added content lines that begin with `+++ ` when parsing unified diff output, so an added line starting with `++ ` no longer looks like a file header and drops later hunks from changed-case attribution.
 - Distinguish Node's boolean `-c`/`--check` script mode from the value-taking `-C`/`--conditions` option during runner detection, so `node -c script.js --test` is rejected as a script invocation while `node -C production --test` still selects the node test runner.
