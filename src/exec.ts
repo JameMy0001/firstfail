@@ -126,7 +126,7 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
           });
           return;
         }
-        opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd).then(
+        opts.adapter.parseReport(opts.reportPath, opts.reportRoot ?? opts.cwd, opts.reportTestFiles ?? opts.testFiles).then(
           (report) => done({ report }),
           (e) => done({ report: emptyReport(), infraError: `cannot parse test report: ${e instanceof Error ? e.message : String(e)}` }),
         );

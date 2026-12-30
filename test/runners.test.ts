@@ -356,6 +356,24 @@ describe('detect', () => {
     expect(report.cases[1].outcome.message).toContain('boom');
   });
 
+  it('attributes node --test junit cases to the only test file when file attribute is missing', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="passes" time="0.001" classname="test"/>
+	<testcase name="fails" time="0.001" classname="test">
+		<failure type="testCodeFailure" message="boom">boom</failure>
+	</testcase>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir, ['test/cart.test.mjs']);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'passes', 'PASS'],
+      ['test/cart.test.mjs', 'fails', 'RED'],
+    ]);
+  });
+
   it('builds node --test args with junit reporter', async () => {
     const { nodeTestAdapter } = await import('../src/runners/node-test.js');
     expect(nodeTestAdapter.buildArgs(['test/a.test.mjs'], '/tmp/r.xml')).toEqual([
