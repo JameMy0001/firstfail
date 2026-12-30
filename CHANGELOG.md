@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- Clarified the auto-detection error when a changed JS/TS test file has no vitest/jest/mocha dependency in `package.json`.
+
 ## 0.2.0 - 2026-12-30
 
 - Added mocha runner support: auto-detection from `package.json` and `--test-cmd`, JSON reporter parsing, hook-failure classification as `LOAD_ERROR`, and load-error fallback when mocha aborts without a report.

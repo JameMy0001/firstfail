@@ -5089,7 +5089,7 @@ async function runCheck(opts) {
         if (py.length > 0 && py.length < testPaths.length) {
           return fail("mixed Python and JS changed test files are not supported; run them separately");
         }
-        return fail("cannot determine a supported test command (vitest, jest, mocha, pytest); pass --test-cmd");
+        return fail("cannot determine a supported JS test runner (vitest, jest, or mocha) from package.json; pass --test-cmd");
       }
       runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? "", testFiles: p.testFiles }));
     }

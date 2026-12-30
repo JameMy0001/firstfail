@@ -158,6 +158,18 @@ describe('runCheck integration (vitest)', () => {
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);
 
+  it('ERROR with a clear message when no JS runner dependency is declared', async () => {
+    const dir = fixture(
+      { 'src/cart.js': baseCart },
+      { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest },
+      { type: 'module' },
+    );
+    const res = await runCheck({ cwd: dir, base: 'main~1', head: 'HEAD', timeoutMs: 60000 });
+    expect(res.verdict).toBe('ERROR');
+    expect(res.exitCode).toBe(2);
+    expect(res.reason).toBe('cannot determine a supported JS test runner (vitest, jest, or mocha) from package.json; pass --test-cmd');
+  }, 90000);
+
   it('ERROR when a touched test block cannot be matched to a reported case', async () => {
     const old = "import { it, expect } from 'vitest';\nimport { total } from '../src/cart.js';\nit('existing', () => { expect(total(1)).toBe(100); });\n";
     const each = old + "it.each([1])('single %i', (n) => {\n  expect(total(n)).toBe(n * 100);\n});\n";
