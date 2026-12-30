@@ -261,6 +261,12 @@ describe('detect', () => {
     expect(runnerFromCommand('python -m py.test')).toBe('pytest');
   });
 
+  it('recognizes node --test command shim suffix variants', () => {
+    expect(runnerFromCommand('node.cmd --test')).toBe('node-test');
+    expect(runnerFromCommand('node.ps1 --test')).toBe('node-test');
+    expect(runnerFromCommand('nodejs.exe --test')).toBe('node-test');
+  });
+
   it('recognizes node --test commands', () => {
     expect(runnerFromCommand('node --test')).toBe('node-test');
     expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');

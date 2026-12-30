@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Recognize Windows/shim node executable suffixes (for example `node.cmd --test`, `nodejs.exe --test`) when detecting `node --test` runner commands.
+
 - Recognize versioned pytest executable names like `pytest-3` / `pytest-3.12` when detecting the test runner (without misdetecting plugin names like `pytest-cov`).
 - Treat `env ...` command prefixes as part of the command when detecting wrapper `--test-cmd` usage (e.g. `env CI=1 npm test` now gets wrapper-specific guidance).
 - Avoid misdetecting `node -e/--eval/-p` or `node <script.ts> --test` script execution as the built-in `node --test` runner when `--test` is passed to a script.
