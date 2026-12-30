@@ -156,8 +156,14 @@ runs:
       run: |
         OUT="$RUNNER_TEMP/firstfail"
         test -f "$OUT/comment.md" || exit 0
-        gh pr comment "$PR_NUMBER" --edit-last --body-file "$OUT/comment.md" \
-          || gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
+        COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+          --jq '.[] | select(.body | startswith("<!-- firstfail -->")) | .id' | tail -n 1)
+        if [ -n "$COMMENT_ID" ]; then
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
+            -F body=@"$OUT/comment.md" >/dev/null
+        else
+          gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
+        fi
     - if: ${{ steps.run.outputs.exit-code != '0' }}
       shell: bash
       env:
