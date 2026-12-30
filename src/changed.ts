@@ -149,12 +149,12 @@ export function findTestBlocks(filePath: string, content: string, runner: Runner
 
   const describes: Array<{ title: string; startIdx: number; endIdx: number }> = [];
   let inBlock = false;
-  let inTemplate = false;
+  let template: TemplateFrame[] = [];
   const stripped: string[] = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock, inTemplate);
+    const s = stripBlockComments(line, inBlock, template);
     inBlock = s.inBlock;
-    inTemplate = s.inTemplate;
+    template = s.template;
     stripped.push(s.code);
   }
   for (let i = 0; i < lines.length; i++) {
@@ -205,12 +205,12 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   if (runner === 'pytest') return [];
   const lines = content.split('\n');
   let inBlock = false;
-  let inTemplate = false;
+  let template: TemplateFrame[] = [];
   const stripped: string[] = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock, inTemplate);
+    const s = stripBlockComments(line, inBlock, template);
     inBlock = s.inBlock;
-    inTemplate = s.inTemplate;
+    template = s.template;
     stripped.push(s.code);
   }
   const describes: TestBlock[] = [];
@@ -233,11 +233,15 @@ export function findDescribeBlocks(_filePath: string, content: string, runner: R
   return describes;
 }
 
+type TemplateFrame =
+  | { kind: 'template' }
+  | { kind: 'interpolation'; depth: number };
+
 function stripBlockComments(
   line: string,
   inBlock: boolean,
-  inTemplate = false,
-): { code: string; inBlock: boolean; inTemplate: boolean } {
+  template: TemplateFrame[] = [],
+): { code: string; inBlock: boolean; template: TemplateFrame[] } {
   const canStartRegex = (prev: string, pWord: string): boolean => {
     if (prev === '') return true;
     if ('([,{=;:!&|?<>+-*%^~'.includes(prev)) return true;
@@ -251,20 +255,10 @@ function stripBlockComments(
   let prevSig = '';
   let word = '';
   let prevWord = '';
-  if (inTemplate) {
-    // Skip the remainder of a multi-line template literal started on an earlier line.
-    let closed = false;
-    while (i < line.length) {
-      const ch = line[i]!;
-      if (ch === '\\') { i += 2; continue; }
-      i++;
-      if (ch === '`') { closed = true; break; }
-    }
-    if (!closed) return { code, inBlock, inTemplate: true };
-    code += '`';
-    inTemplate = false;
-    prevSig = '`';
-  }
+  // Track nested template literals and ${...} interpolations so a backtick
+  // inside an interpolation (for example inside a quoted string) cannot close
+  // the surrounding template early.
+  const stack = template.slice();
   while (i < line.length) {
     const ch = line[i]!;
     const next = line[i + 1];
@@ -272,8 +266,34 @@ function stripBlockComments(
       if (ch === '*' && next === '/') { inBlock = false; i += 2; } else { i++; }
       continue;
     }
-    if (ch === '/' && next === '*') { inBlock = true; i += 2; continue; }
-    if (ch === '/' && next === '/') break;
+    const top = stack[stack.length - 1];
+    if (top?.kind === 'template') {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === '`') {
+        stack.pop();
+        code += ch;
+        prevSig = ch;
+        prevWord = '';
+        word = '';
+        i++;
+        continue;
+      }
+      if (ch === '$' && next === '{') {
+        stack.push({ kind: 'interpolation', depth: 1 });
+        code += '${';
+        i += 2;
+        prevSig = '';
+        prevWord = '';
+        word = '';
+        continue;
+      }
+      // Template body is not code for declaration matching. Keep scanning it so
+      // interpolated expressions can be tracked, but do not expose its text.
+      i++;
+      continue;
+    }
+    if (ch === '/' && next === '*') { if (word) { prevWord = word; word = ''; } inBlock = true; i += 2; continue; }
+    if (ch === '/' && next === '/') { if (word) { prevWord = word; word = ''; } break; }
     if (ch === '/' && canStartRegex(prevSig, prevWord)) {
       // Regex literals may contain comment-like sequences such as /[/*]/.
       // Consume the whole literal so it cannot toggle block-comment state.
@@ -296,21 +316,46 @@ function stripBlockComments(
     }
     if (ch === "'" || ch === '"' || ch === '`') {
       if (word) { prevWord = word; word = ''; }
+      if (ch === '`') {
+        stack.push({ kind: 'template' });
+        code += ch;
+        i++;
+        prevSig = ch;
+        prevWord = '';
+        continue;
+      }
       const q = ch;
       code += ch;
       i++;
-      let closed = false;
       while (i < line.length) {
         const c = line[i]!;
         code += c;
         i++;
         if (c === '\\') { if (i < line.length) { code += line[i]!; i++; } continue; }
-        if (c === q) { closed = true; break; }
+        if (c === q) break;
       }
-      if (q === '`' && !closed) inTemplate = true;
       prevSig = q;
       prevWord = '';
       continue;
+    }
+    if (top?.kind === 'interpolation') {
+      if (ch === '{') {
+        stack[stack.length - 1] = { kind: 'interpolation', depth: top.depth + 1 };
+        code += ch;
+        i++;
+        if (word) { prevWord = word; word = ''; }
+        prevSig = ch;
+        continue;
+      }
+      if (ch === '}') {
+        if (top.depth <= 1) stack.pop();
+        else stack[stack.length - 1] = { kind: 'interpolation', depth: top.depth - 1 };
+        code += ch;
+        i++;
+        if (word) { prevWord = word; word = ''; }
+        prevSig = ch;
+        continue;
+      }
     }
     if (/[A-Za-z0-9_$]/.test(ch)) {
       word += ch;
@@ -324,7 +369,7 @@ function stripBlockComments(
     if (!/\s/.test(ch)) prevSig = ch;
     i++;
   }
-  return { code, inBlock, inTemplate };
+  return { code, inBlock, template: stack };
 }
 
 export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, content: string): string[] {
@@ -332,21 +377,21 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
   const lines = content.split('\n');
   const msgs: string[] = [];
   let inBlock = false;
-  let inTemplate = false;
+  let template: TemplateFrame[] = [];
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? '';
-    const stripped = stripBlockComments(raw, inBlock, inTemplate);
+    const stripped = stripBlockComments(raw, inBlock, template);
     inBlock = stripped.inBlock;
-    inTemplate = stripped.inTemplate;
+    template = stripped.template;
     const line = stripped.code;
     const nextStripped = (j: number): string => {
       if (j >= lines.length) return '';
       let b = inBlock; // state after line i
-      let t = inTemplate;
+      let t: TemplateFrame[] = template;
       for (let k = i + 1; k < j; k++) {
         const st = stripBlockComments(lines[k] ?? '', b, t);
         b = st.inBlock;
-        t = st.inTemplate;
+        t = st.template;
       }
       return stripBlockComments(lines[j] ?? '', b, t).code.trim();
     };

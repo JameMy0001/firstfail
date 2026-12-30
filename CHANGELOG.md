@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Track template literal `${...}` interpolation state while stripping comments, so a backtick inside a multiline template interpolation can no longer hide later test declarations or make their block boundaries wrong.
 - Tokenize `--test-cmd` with the quote-aware command splitter when producing wrapper diagnostics, so quoted environment assignments such as `env FOO="a b" npm test` still get the wrapper-specific error message.
 - Include all reported file cases conservatively when a changed describe contains reported tests that the block scanner cannot see (such as an inline `it` on the same line as its describe), preventing changed tests from being silently dropped from attribution.
 - Match hook stack frames by the full repo-relative path instead of only the basename, so a failure frame from a same-named test file in another directory is no longer misclassified as a hook load error.

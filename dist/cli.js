@@ -524,12 +524,12 @@ function findTestBlocks(filePath, content, runner) {
   }
   const describes = [];
   let inBlock = false;
-  let inTemplate = false;
+  let template = [];
   const stripped = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock, inTemplate);
+    const s = stripBlockComments(line, inBlock, template);
     inBlock = s.inBlock;
-    inTemplate = s.inTemplate;
+    template = s.template;
     stripped.push(s.code);
   }
   for (let i = 0; i < lines.length; i++) {
@@ -582,12 +582,12 @@ function findDescribeBlocks(_filePath, content, runner) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   let inBlock = false;
-  let inTemplate = false;
+  let template = [];
   const stripped = [];
   for (const line of lines) {
-    const s = stripBlockComments(line, inBlock, inTemplate);
+    const s = stripBlockComments(line, inBlock, template);
     inBlock = s.inBlock;
-    inTemplate = s.inTemplate;
+    template = s.template;
     stripped.push(s.code);
   }
   const describes = [];
@@ -612,7 +612,7 @@ function findDescribeBlocks(_filePath, content, runner) {
   }
   return describes;
 }
-function stripBlockComments(line, inBlock, inTemplate = false) {
+function stripBlockComments(line, inBlock, template = []) {
   const canStartRegex = (prev, pWord) => {
     if (prev === "") return true;
     if ("([,{=;:!&|?<>+-*%^~".includes(prev)) return true;
@@ -626,25 +626,7 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
   let prevSig = "";
   let word = "";
   let prevWord = "";
-  if (inTemplate) {
-    let closed = false;
-    while (i < line.length) {
-      const ch = line[i];
-      if (ch === "\\") {
-        i += 2;
-        continue;
-      }
-      i++;
-      if (ch === "`") {
-        closed = true;
-        break;
-      }
-    }
-    if (!closed) return { code, inBlock, inTemplate: true };
-    code += "`";
-    inTemplate = false;
-    prevSig = "`";
-  }
+  const stack = template.slice();
   while (i < line.length) {
     const ch = line[i];
     const next = line[i + 1];
@@ -657,12 +639,49 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
       }
       continue;
     }
+    const top = stack[stack.length - 1];
+    if (top?.kind === "template") {
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      if (ch === "`") {
+        stack.pop();
+        code += ch;
+        prevSig = ch;
+        prevWord = "";
+        word = "";
+        i++;
+        continue;
+      }
+      if (ch === "$" && next === "{") {
+        stack.push({ kind: "interpolation", depth: 1 });
+        code += "${";
+        i += 2;
+        prevSig = "";
+        prevWord = "";
+        word = "";
+        continue;
+      }
+      i++;
+      continue;
+    }
     if (ch === "/" && next === "*") {
+      if (word) {
+        prevWord = word;
+        word = "";
+      }
       inBlock = true;
       i += 2;
       continue;
     }
-    if (ch === "/" && next === "/") break;
+    if (ch === "/" && next === "/") {
+      if (word) {
+        prevWord = word;
+        word = "";
+      }
+      break;
+    }
     if (ch === "/" && canStartRegex(prevSig, prevWord)) {
       code += ch;
       i++;
@@ -698,10 +717,17 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
         prevWord = word;
         word = "";
       }
+      if (ch === "`") {
+        stack.push({ kind: "template" });
+        code += ch;
+        i++;
+        prevSig = ch;
+        prevWord = "";
+        continue;
+      }
       const q = ch;
       code += ch;
       i++;
-      let closed = false;
       while (i < line.length) {
         const c = line[i];
         code += c;
@@ -713,15 +739,36 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
           }
           continue;
         }
-        if (c === q) {
-          closed = true;
-          break;
-        }
+        if (c === q) break;
       }
-      if (q === "`" && !closed) inTemplate = true;
       prevSig = q;
       prevWord = "";
       continue;
+    }
+    if (top?.kind === "interpolation") {
+      if (ch === "{") {
+        stack[stack.length - 1] = { kind: "interpolation", depth: top.depth + 1 };
+        code += ch;
+        i++;
+        if (word) {
+          prevWord = word;
+          word = "";
+        }
+        prevSig = ch;
+        continue;
+      }
+      if (ch === "}") {
+        if (top.depth <= 1) stack.pop();
+        else stack[stack.length - 1] = { kind: "interpolation", depth: top.depth - 1 };
+        code += ch;
+        i++;
+        if (word) {
+          prevWord = word;
+          word = "";
+        }
+        prevSig = ch;
+        continue;
+      }
     }
     if (/[A-Za-z0-9_$]/.test(ch)) {
       word += ch;
@@ -738,28 +785,28 @@ function stripBlockComments(line, inBlock, inTemplate = false) {
     if (!/\s/.test(ch)) prevSig = ch;
     i++;
   }
-  return { code, inBlock, inTemplate };
+  return { code, inBlock, template: stack };
 }
 function findDynamicDeclarations(runner, added, content) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   const msgs = [];
   let inBlock = false;
-  let inTemplate = false;
+  let template = [];
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? "";
-    const stripped = stripBlockComments(raw, inBlock, inTemplate);
+    const stripped = stripBlockComments(raw, inBlock, template);
     inBlock = stripped.inBlock;
-    inTemplate = stripped.inTemplate;
+    template = stripped.template;
     const line = stripped.code;
     const nextStripped = (j) => {
       if (j >= lines.length) return "";
       let b = inBlock;
-      let t = inTemplate;
+      let t = template;
       for (let k = i + 1; k < j; k++) {
         const st = stripBlockComments(lines[k] ?? "", b, t);
         b = st.inBlock;
-        t = st.inTemplate;
+        t = st.template;
       }
       return stripBlockComments(lines[j] ?? "", b, t).code.trim();
     };

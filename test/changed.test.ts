@@ -529,6 +529,23 @@ describe('identifyChangedCases', () => {
     expect(msgs[0]).toContain('line 2');
   });
 
+  it('keeps test blocks after a multiline template interpolation containing a quoted backtick', () => {
+    const content = [
+      'const x = `a ${',
+      "  '`'",
+      '} b`;',
+      "describe('d', () => {",
+      "  it('a', () => {",
+      '    expect(1).toBe(1);',
+      '  });',
+      '});',
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd a', startLine: 5, endLine: 7 },
+    ]);
+  });
+
   it('flags computed variable test names as dynamic', () => {
     const content = "const name = 'x';\nit(name, () => { expect(1).toBe(1); });\n";
     const msgs = findDynamicDeclarations('vitest', new Set([2]), content);
