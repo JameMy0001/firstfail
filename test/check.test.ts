@@ -186,6 +186,7 @@ describe('runCheck integration (vitest)', () => {
     const bunTest = await runCheck({ ...opts(dir), testCmd: 'bun test' });
     expect(bunTest).toMatchObject({ verdict: 'ERROR', exitCode: 2 });
     expect(bunTest.reason).toContain('unsupported test command "bun test"');
+    expect(bunTest.reason).toContain('not a supported runner');
     expect(bunTest.reason).not.toContain('wrapper scripts like npm test are not supported');
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);

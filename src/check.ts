@@ -133,6 +133,9 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         if (wrapper) {
           return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
         }
+        if (/^bun\s+test(?:\s|$)/.test(cmdForWrapper)) {
+          return fail(`unsupported test command "${testCmdArg}" (bun test is not a supported runner; pass vitest, jest, mocha, pytest, or node --test directly)`);
+        }
         const nodeLike = tokens.some((t) => /^(?:node|nodejs)(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t.replace(/\\/g, '/').split('/').pop() ?? t));
         const hasTestFlag = tokens.some((t) => t === '--test' || t.startsWith('--test='));
         if (nodeLike && hasTestFlag) {
