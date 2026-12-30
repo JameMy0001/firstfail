@@ -447,6 +447,16 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
         if (best) targets.set(`${best.startLine}:${best.endLine}`, best);
         else touchedOutsideAllScopes = true;
       }
+      // If a reported test has no matching block (for example an inline test
+      // sharing a line with its describe), a describe-scoped edit could miss
+      // it. Include all file cases conservatively rather than silently
+      // dropping the test from attribution.
+      const hasUnmatchedReportedCase = fileCases.some(
+        (c) => !blocks.some((b) => c.name === b.name || c.name.startsWith(`${b.name}[`)),
+      );
+      if (targets.size > 0 && hasUnmatchedReportedCase) {
+        for (const c of fileCases) pushCase(tf.path, c.name);
+      }
       for (const target of targets.values()) {
         for (const block of blocks) {
           if (block.startLine < target.startLine || block.endLine > target.endLine) continue;
