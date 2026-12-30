@@ -232,6 +232,22 @@ describe('identifyChangedCases', () => {
     expect(res.cases.map((c) => c.name)).toEqual(['grp vac']);
     expect(res.ambiguous).toEqual([]);
   });
+  it('includes tests under a changed describe name', () => {
+    const src = [
+      "describe('renamed', () => {",
+      "  it('works', () => {",
+      '    expect(1).toBe(1);',
+      '  });',
+      '});',
+    ].join('\n');
+    const res = identifyChangedCases({
+      runner: 'vitest', testFiles: modified,
+      addedLines: new Map([['test/cart.test.ts', new Set([1])]]),
+      headContents: new Map([['test/cart.test.ts', src]]),
+      headReport: report(['renamed works']),
+    });
+    expect(res).toEqual({ cases: [{ file: 'test/cart.test.ts', name: 'renamed works' }], ambiguous: [] });
+  });
   it('matches parametrized pytest names by prefix and qualified class methods', () => {
     const py = 'class TestB:\n    def test_same(self, n):\n        assert n > 0\n';
     const res = identifyChangedCases({

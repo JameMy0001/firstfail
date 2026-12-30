@@ -390,6 +390,26 @@ function findTestBlocks(filePath, content, runner) {
   }
   return blocks;
 }
+function findDescribeBlocks(_filePath, content, runner) {
+  if (runner === "pytest") return [];
+  const lines = content.split("\n");
+  const describes = [];
+  for (let i = 0; i < lines.length; i++) {
+    let m = JS_DESC.exec(lines[i]);
+    if (!m) {
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      if (open && i + 1 < lines.length) {
+        m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
+        const next1 = lines[i + 1].trim();
+        if (!m && (next1 === "" || next1.startsWith("//") || next1.startsWith("/*")) && i + 2 < lines.length) {
+          m = JS_DESC.exec(lines[i] + " " + lines[i + 2].trim());
+        }
+      }
+    }
+    if (m) describes.push({ name: m[3], startLine: i + 1, endLine: callEndLine(lines, i) + 1 });
+  }
+  return describes;
+}
 function findDynamicDeclarations(runner, added, content) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
@@ -438,7 +458,8 @@ function identifyChangedCases(input) {
     }
     const added = input.addedLines.get(tf.path) ?? /* @__PURE__ */ new Set();
     for (const msg of findDynamicDeclarations(input.runner, added, content)) ambiguous.push(`${tf.path}: ${msg}`);
-    for (const block of findTestBlocks(tf.path, content, input.runner)) {
+    const blocks = findTestBlocks(tf.path, content, input.runner);
+    for (const block of blocks) {
       let touched = false;
       for (const ln of added) {
         if (ln >= block.startLine && ln <= block.endLine) {
@@ -454,6 +475,26 @@ function identifyChangedCases(input) {
         ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
       } else {
         for (const c of matched) pushCase(tf.path, c.name);
+      }
+    }
+    if (input.runner !== "pytest") {
+      const describes = findDescribeBlocks(tf.path, content, input.runner);
+      for (const desc of describes) {
+        const touchedDesc = [...added].some((ln) => ln >= desc.startLine && ln <= desc.endLine);
+        if (!touchedDesc) continue;
+        const touchedOutsideBlock = [...added].some(
+          (ln) => ln >= desc.startLine && ln <= desc.endLine && !blocks.some((b) => ln >= b.startLine && ln <= b.endLine)
+        );
+        if (!touchedOutsideBlock) continue;
+        for (const block of blocks) {
+          if (block.startLine < desc.startLine || block.endLine > desc.endLine) continue;
+          const matched = fileCases.filter((c) => c.name === block.name || c.name.startsWith(`${block.name}[`));
+          if (matched.length === 0) {
+            ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
+          } else {
+            for (const c of matched) pushCase(tf.path, c.name);
+          }
+        }
       }
     }
   }
