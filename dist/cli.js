@@ -202,6 +202,7 @@ var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 var DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
 var DYNAMIC_NAME = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?`[^`]*\$\{/;
+var COMPUTED_NAME = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?(?!['"`])[A-Za-z_$([\d!+-]/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;
@@ -319,7 +320,7 @@ function findDynamicDeclarations(runner, added, content) {
     const joined1 = lines[i] + " " + next1;
     const joined2 = next2 ? lines[i] + " " + next2 : joined1;
     const openerOnly = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
-    const isDynamic = DYNAMIC.test(stripLine(lines[i])) || DYNAMIC_NAME.test(lines[i]) || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2));
+    const isDynamic = DYNAMIC.test(stripLine(lines[i])) || DYNAMIC_NAME.test(lines[i]) || COMPUTED_NAME.test(lines[i]) || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2));
     if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;

@@ -359,4 +359,18 @@ describe('identifyChangedCases', () => {
     expect(msgs[0]).toContain('line 2');
   });
 
+  it('flags computed variable test names as dynamic', () => {
+    const content = "const name = 'x';\nit(name, () => { expect(1).toBe(1); });\n";
+    const msgs = findDynamicDeclarations('vitest', new Set([2]), content);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('line 2');
+  });
+
+  it('flags multiline computed variable test names as dynamic', () => {
+    const content = "it(\n  nameVar,\n  () => { expect(1).toBe(1); }\n);\n";
+    const msgs = findDynamicDeclarations('vitest', new Set([2]), content);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('line 1');
+  });
+
 });

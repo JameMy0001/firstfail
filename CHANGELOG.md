@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 - Detect JS/TS test declarations when the test name is on the line after `it(`/`test(`/`describe(` (multiline call formatting).
 - Flag JS/TS test declarations with interpolated template-literal names (e.g. `` it(`name ${x}`) ``) as dynamic/ambiguous so they are not misreported as missing.
+- Flag JS/TS test declarations with computed/variable names (e.g. `it(nameVar, ...)` or `it(buildName(), ...)`) as dynamic/ambiguous instead of silently ignoring them.
 - Detect JS/TS test declarations when a `/* ... */` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when a `//` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
