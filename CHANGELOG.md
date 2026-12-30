@@ -31,6 +31,7 @@ All notable changes to this project are documented here.
 - Use runner stdout as a fallback in mocha and pytest no-report detection/messages when stderr is empty.
 - Detect JS/TS test declarations when the test name is on the line after `it(`/`test(`/`describe(` (multiline call formatting).
 - Flag JS/TS test declarations with interpolated template-literal names (e.g. `` it(`name ${x}`) ``) as dynamic/ambiguous so they are not misreported as missing.
+- Avoid false dynamic-declaration warnings for commented-out JS/TS template-literal test names.
 - Flag JS/TS test declarations with computed/variable names (e.g. `it(nameVar, ...)` or `it(buildName(), ...)`) as dynamic/ambiguous instead of silently ignoring them.
 - Flag JS/TS test declarations whose string name is concatenated at runtime (e.g. `it('prefix ' + name, ...)`) as dynamic/ambiguous instead of treating the partial string as a static name.
 - Flag JS/TS object-literal test names (e.g. `test({ name: 'foo' }, ...)`) as dynamic/ambiguous instead of silently ignoring them.

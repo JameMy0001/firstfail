@@ -474,6 +474,18 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('does not flag commented-out dynamic template-literal test names', () => {
+    const content = [
+      "describe('d', () => {",
+      "  // it(`adds ${n}`, () => {});",
+      "  it('real', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([2]), content)).toEqual([]);
+  });
+
   it('keeps JS block boundaries when a regex literal contains a paren', () => {
     const content = [
       "describe('d', () => {",
