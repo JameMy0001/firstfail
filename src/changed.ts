@@ -8,7 +8,7 @@ const JS_DECL = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 const JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 const PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
-const DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b/;
+const DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
 
 function trimEnd(lines: string[], startLine: number, endLine: number): number {
   let end = endLine;

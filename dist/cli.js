@@ -200,7 +200,7 @@ var JS_DECL = /^(\s*)(?:it|test|specify)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 var JS_DESC = /^(\s*)(?:describe|suite|context)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\2/;
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
-var DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b/;
+var DYNAMIC = /\b(?:it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
 function trimEnd(lines, startLine, endLine) {
   let end = endLine;
   while (end > startLine && lines[end - 1].trim() === "") end--;

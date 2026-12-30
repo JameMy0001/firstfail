@@ -186,6 +186,19 @@ describe('identifyChangedCases', () => {
     ].join('\n');
     expect(findDynamicDeclarations('vitest', new Set([2]), concurrent)).toHaveLength(1);
   });
+  it('flags multiline chained .each declarations', () => {
+    const content = [
+      "describe('d', () => {",
+      '  test',
+      '    .concurrent',
+      "    .each([[1]])('adds %i', (n) => {",
+      '      expect(n).toBe(n);',
+      '    });',
+      '});',
+      '',
+    ].join('\n');
+    expect(findDynamicDeclarations('vitest', new Set([4, 5]), content).length).toBeGreaterThan(0);
+  });
   it('flags a modified test file with no touched test block instead of returning no cases', () => {
     const res = identifyChangedCases({
       runner: 'vitest', testFiles: modified,

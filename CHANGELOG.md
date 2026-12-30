@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 - Clarified the auto-detection error when a changed JS/TS test file has no vitest/jest/mocha dependency in `package.json`.
 - Clarified the error when `--test-cmd` points to a wrapper script (for example `npm test`) instead of the runner command.
 - Flag `describe.each`/`test.concurrent.each` (and other chained dynamic declarations) as ambiguous instead of misidentifying changed cases.
+- Flag multiline chained `.each`/`.for` dynamic declarations (for example `.each(...)` on its own line) as ambiguous.
 
 ## 0.2.0 - 2026-12-30
 
