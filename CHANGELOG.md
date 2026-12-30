@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Treat `env ...` command prefixes as part of the command when detecting wrapper `--test-cmd` usage (e.g. `env CI=1 npm test` now gets wrapper-specific guidance).
 - Avoid misdetecting `node -e/--eval/-p` or `node <script.ts> --test` script execution as the built-in `node --test` runner when `--test` is passed to a script.
 
 - Avoid misdetecting `node <script.js> --test` as the built-in `node --test` runner when `--test` is an argument to a script.

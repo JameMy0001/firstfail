@@ -111,7 +111,24 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         const tokens = testCmdArg.trim().split(/\s+/).filter(Boolean);
         let envPrefix = 0;
         while (envPrefix < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[envPrefix])) envPrefix++;
-        const cmdForWrapper = tokens.slice(envPrefix).join(' ');
+        let cmdStart = envPrefix;
+        const first = (tokens[cmdStart] ?? '').replace(/\\/g, '/').split('/').pop() ?? '';
+        if (first === 'env' || first === 'env.exe') {
+          cmdStart++;
+          while (cmdStart < tokens.length) {
+            const t = tokens[cmdStart] ?? '';
+            if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) { cmdStart++; continue; }
+            if (t === '--') { cmdStart++; break; }
+            if (t.startsWith('-')) {
+              const takesValue = /^-(?:u|S|C)$/.test(t) || /^--(?:unset|split-string|chdir|argv0)$/.test(t);
+              cmdStart++;
+              if (takesValue && !t.includes('=')) cmdStart++;
+              continue;
+            }
+            break;
+          }
+        }
+        const cmdForWrapper = tokens.slice(cmdStart).join(' ');
         const wrapper = /^(?:npm|pnpm|yarn|make|just)(?:\s|$)|^bun\s+run(?:-script)?(?:\s|$)/.test(cmdForWrapper);
         if (wrapper) {
           return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
