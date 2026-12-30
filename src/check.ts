@@ -110,7 +110,7 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       if (!runner) {
         const wrapper = /^(?:npm|pnpm|yarn|bun|make|just)(?:\s|$)/.test(testCmdArg.trim());
         if (wrapper) {
-          return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, or pytest; wrapper scripts like npm test are not supported)`);
+          return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
         }
         return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest)`);
       }

@@ -128,7 +128,7 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({
       verdict: 'ERROR',
       exitCode: 2,
-      reason: 'unsupported test command "npm test" (pass the runner itself, e.g. vitest, jest, mocha, or pytest; wrapper scripts like npm test are not supported)',
+      reason: 'unsupported test command "npm test" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)',
     });
   });
 
