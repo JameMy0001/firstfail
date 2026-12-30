@@ -25,6 +25,7 @@ All notable changes to this project are documented here.
 - Flag JS/TS test declarations whose string name is concatenated at runtime (e.g. `it('prefix ' + name, ...)`) as dynamic/ambiguous instead of treating the partial string as a static name.
 - Flag JS/TS object-literal test names (e.g. `test({ name: 'foo' }, ...)`) as dynamic/ambiguous instead of silently ignoring them.
 - Detect JS/TS test declarations when a `/* ... */` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
+- Detect JS/TS test declarations when the opener line contains a `/* ... */` block comment and the test name is on the next line.
 - Detect JS/TS test declarations when a blank line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when a `//` comment line separates the opener (`it(`/`describe(` etc.) from the test name line.
 - Detect JS/TS test declarations when an inline block comment appears before the test name (e.g. `it(/* name */ '...')`).

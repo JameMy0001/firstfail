@@ -450,4 +450,19 @@ describe('identifyChangedCases', () => {
     expect(msgs[0]).toContain('dynamic test declaration');
   });
 
+  it('finds JS test blocks when opener line has a block comment before multiline name', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it(/* comment */",
+      "    'name',",
+      "    () => { expect(1).toBe(1); }",
+      "  );",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd name', startLine: 2, endLine: 5 },
+    ]);
+  });
+
 });

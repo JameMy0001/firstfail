@@ -357,7 +357,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DESC.exec(lines[i] + " " + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
@@ -372,7 +372,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DECL.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test|specify)(?:\.\w+)*\s*\(\s*$/.exec(lines[i]);
+      const open = /^(\s*)(?:fit|xit|xtest|xspecify|it|test|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open && i + 1 < lines.length) {
         m = JS_DECL.exec(lines[i] + " " + lines[i + 1].trim());
         const next1 = lines[i + 1].trim();
