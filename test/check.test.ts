@@ -204,6 +204,17 @@ describe('runCheck integration (vitest)', () => {
     expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
   }, 90000);
 
+  it('does not treat escaped shell metacharacters as unsupported operators', async () => {
+    const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
+    for (const cmd of ['nope -k "a\\"|b"', 'nope -k a\\|b']) {
+      const res = await runCheck({ ...opts(dir), testCmd: cmd });
+      expect(res.verdict).toBe('ERROR');
+      expect(res.reason).not.toContain('shell operators');
+      expect(res.reason).toContain('unsupported test command');
+    }
+    expect(gitOut(dir, ['worktree', 'list']).split('\n').filter((l) => l.trim())).toHaveLength(1);
+  }, 90000);
+
   it('rejects make/bun/pnpm/yarn wrapper --test-cmd with a runner-specific message', async () => {
     const dir = fixture({ 'src/cart.js': baseCart }, { 'src/cart.js': fixedCart, 'test/cart.test.js': provenTest });
     for (const cmd of ['make test', 'bun run test', 'pnpm test', 'yarn test', 'CI=1 npm test', 'FOO=bar make test', 'env CI=1 npm test', 'env npm test', '/usr/bin/env FOO=bar pnpm test']) {

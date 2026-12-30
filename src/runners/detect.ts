@@ -8,11 +8,35 @@ export function splitCommand(cmd: string): string[] {
   let cur = '';
   let quote: string | null = null;
   let has = false;
-  for (const ch of cmd) {
-    if (quote) {
-      if (ch === quote) quote = null;
+  const isEscaped = (next: string | undefined, inDoubleQuote: boolean): boolean => {
+    if (next === undefined) return false;
+    if (inDoubleQuote) return next === '"' || next === '\\';
+    return next === '"' || next === "'" || /[\s;|&><]/.test(next);
+  };
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!;
+    if (quote === "'") {
+      if (ch === "'") quote = null;
       else cur += ch;
-    } else if (ch === '"' || ch === "'") {
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && isEscaped(cmd[i + 1], true)) {
+        cur += cmd[i + 1];
+        i++;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      else cur += ch;
+      continue;
+    }
+    if (ch === '\\' && isEscaped(cmd[i + 1], false)) {
+      cur += cmd[i + 1];
+      i++;
+      has = true;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
       quote = ch;
       has = true;
     } else if (/\s/.test(ch)) {

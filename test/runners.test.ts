@@ -290,6 +290,9 @@ describe('detect', () => {
   });
   it('splits quoted commands and identifies runners', () => {
     expect(splitCommand('npx vitest run --foo "bar baz"')).toEqual(['npx', 'vitest', 'run', '--foo', 'bar baz']);
+    expect(splitCommand('node --test /tmp/my\\ dir/a.test.mjs')).toEqual(['node', '--test', '/tmp/my dir/a.test.mjs']);
+    expect(splitCommand('pytest -k "a\\" b"')).toEqual(['pytest', '-k', 'a" b']);
+    expect(splitCommand('node C:\\repo\\test\\a.test.js')).toEqual(['node', 'C:\\repo\\test\\a.test.js']);
     expect(runnerFromCommand('pnpm exec vitest run')).toBe('vitest');
     expect(runnerFromCommand('npx jest')).toBe('jest');
     expect(runnerFromCommand('python3 -m pytest')).toBe('pytest');

@@ -55,14 +55,23 @@ function findShellOperator(cmd: string): string | null {
   let quote: string | null = null;
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i]!;
-    if (quote) {
-      if (ch === quote) quote = null;
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (next === '"' || next === '\\')) { i++; continue; }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === '\\' && next !== undefined && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
       continue;
     }
     if (ch === '"' || ch === "'") { quote = ch; continue; }
     if (';|&><'.includes(ch)) {
-      const next = cmd[i + 1] ?? '';
-      return next !== '' && ';|&><'.includes(next) ? ch + next : ch;
+      return next !== undefined && ';|&><'.includes(next) ? ch + next : ch;
     }
   }
   return null;

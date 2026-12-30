@@ -5349,11 +5349,35 @@ function splitCommand(cmd) {
   let cur = "";
   let quote = null;
   let has = false;
-  for (const ch of cmd) {
-    if (quote) {
-      if (ch === quote) quote = null;
+  const isEscaped = (next, inDoubleQuote) => {
+    if (next === void 0) return false;
+    if (inDoubleQuote) return next === '"' || next === "\\";
+    return next === '"' || next === "'" || /[\s;|&><]/.test(next);
+  };
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
       else cur += ch;
-    } else if (ch === '"' || ch === "'") {
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "\\" && isEscaped(cmd[i + 1], true)) {
+        cur += cmd[i + 1];
+        i++;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      else cur += ch;
+      continue;
+    }
+    if (ch === "\\" && isEscaped(cmd[i + 1], false)) {
+      cur += cmd[i + 1];
+      i++;
+      has = true;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
       quote = ch;
       has = true;
     } else if (/\s/.test(ch)) {
@@ -5834,8 +5858,21 @@ function findShellOperator(cmd) {
   let quote = null;
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i];
-    if (quote) {
-      if (ch === quote) quote = null;
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === "\\" && (next === '"' || next === "\\")) {
+        i++;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === "\\" && next !== void 0 && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
       continue;
     }
     if (ch === '"' || ch === "'") {
@@ -5843,8 +5880,7 @@ function findShellOperator(cmd) {
       continue;
     }
     if (";|&><".includes(ch)) {
-      const next = cmd[i + 1] ?? "";
-      return next !== "" && ";|&><".includes(next) ? ch + next : ch;
+      return next !== void 0 && ";|&><".includes(next) ? ch + next : ch;
     }
   }
   return null;
