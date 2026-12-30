@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Require a path boundary when matching hook stack frames, so a failure from a similarly named file (for example `mycart.test.js` for `cart.test.js`) is no longer misclassified as a hook load error.
 - Run each changed test file in its own `node --test` invocation so Node 20/22 JUnit reports (which omit `file` attributes) keep per-file case attribution instead of failing with false `ERROR` verdicts.
 - Fix Python runner detection for boolean flags such as `python -q -m pytest` and `python -x -m pytest` (previously the lowercased `-q`/`-x` flags were treated as taking a value and swallowed `-m`).
 - Preserve duplicate Mocha test titles in JSON report parsing instead of dropping later duplicates; this restores duplicate-name detection and prevents a false `PROVEN` when a repeated title hides a failing changed test.

@@ -363,7 +363,7 @@ function escapeRe(s) {
 }
 function hookFailureLine(content, failureMessage, file) {
   const base = file.replace(/\\/g, "/").split("/").pop() ?? file;
-  const m = new RegExp(`${escapeRe(base)}:(\\d+):\\d+`).exec(failureMessage);
+  const m = new RegExp(`(?:^|[^A-Za-z0-9_.-])${escapeRe(base)}:(\\d+):\\d+`).exec(failureMessage);
   if (!m) return null;
   const line = Number(m[1]);
   return findHookBlocks(content).some((b) => line >= b.startLine && line <= b.endLine) ? line : null;

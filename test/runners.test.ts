@@ -111,6 +111,30 @@ describe('parseJsReport', () => {
       ['cart body ok', 'RED'],
     ]);
   });
+  it('does not classify a frame from a similarly named file as a hook in this file', () => {
+    const dir = tempDir({
+      'cart.test.js': [
+        'function total(n) { return n * 10; }',
+        "describe('cart', () => {",
+        '  beforeEach(() => {',
+        '    expect(total(3)).toBe(180);',
+        '  });',
+        "  it('body fails', () => { expect(total(2)).toBe(180); });",
+        '});',
+      ].join('\n') + '\n',
+    });
+    const json = JSON.stringify({
+      testResults: [{
+        name: join(dir, 'cart.test.js'), status: 'failed', message: '',
+        assertionResults: [
+          { fullName: 'cart body fails', ancestorTitles: ['cart'], title: 'body fails', status: 'failed',
+            failureMessages: [`Error\n    at Object.<anonymous> (${join(dir, 'mycart.test.js')}:4:24)`] },
+        ],
+      }],
+    });
+    const report = parseJsReport(json, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart body fails', 'RED']]);
+  });
 });
 
 describe('parsePytestJunit', () => {
