@@ -5758,6 +5758,12 @@ function commandFor(runner, prefix) {
   if (runner === "mocha") return `${prefix} mocha`;
   return `${prefix} jest`;
 }
+function pythonCommand(repoDir) {
+  for (const candidate of [".venv/bin/python", ".venv/Scripts/python.exe", "venv/bin/python", "venv/Scripts/python.exe"]) {
+    if (existsSync4(join3(repoDir, candidate))) return candidate;
+  }
+  return "python3";
+}
 async function packageDirFor(repoDir, testFile) {
   const normalized = testFile.replace(/\\/g, "/");
   let dir = dirname2(normalized);
@@ -5783,7 +5789,7 @@ async function detectRunnerPlan(repoDir, testFiles) {
   if (testFiles.length === 0) return [];
   const py = testFiles.filter((p) => p.toLowerCase().endsWith(".py"));
   if (py.length === testFiles.length) {
-    return [{ runner: "pytest", command: "python3 -m pytest", testFiles }];
+    return [{ runner: "pytest", command: `${pythonCommand(repoDir)} -m pytest`, testFiles }];
   }
   if (py.length > 0) return null;
   const groups = /* @__PURE__ */ new Map();

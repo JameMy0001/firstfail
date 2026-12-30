@@ -305,6 +305,15 @@ function commandFor(runner: RunnerId, prefix: string): string {
   return `${prefix} jest`;
 }
 
+// Use a repository virtualenv when present so projects that install pytest only
+// into `.venv`/`venv` do not fall back to a system Python without pytest.
+function pythonCommand(repoDir: string): string {
+  for (const candidate of ['.venv/bin/python', '.venv/Scripts/python.exe', 'venv/bin/python', 'venv/Scripts/python.exe']) {
+    if (existsSync(join(repoDir, candidate))) return candidate;
+  }
+  return 'python3';
+}
+
 // Nearest directory (repo-relative) that owns the test file's package.json.
 async function packageDirFor(repoDir: string, testFile: string): Promise<string | null> {
   const normalized = testFile.replace(/\\/g, '/');
@@ -334,7 +343,7 @@ export async function detectRunnerPlan(repoDir: string, testFiles: string[]): Pr
   if (testFiles.length === 0) return [];
   const py = testFiles.filter((p) => p.toLowerCase().endsWith('.py'));
   if (py.length === testFiles.length) {
-    return [{ runner: 'pytest', command: 'python3 -m pytest', testFiles }];
+    return [{ runner: 'pytest', command: `${pythonCommand(repoDir)} -m pytest`, testFiles }];
   }
   if (py.length > 0) return null;
 

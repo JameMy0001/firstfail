@@ -576,6 +576,10 @@ describe('detect', () => {
     expect(await detectRunner(c, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: 'python3 -m pytest' });
     expect(await detectRunner(c, ['src/cart.test.ts'])).toBeNull();
   });
+  it('uses a repository virtualenv python for pytest detection', async () => {
+    const dir = tempTree({ 'tests/test_a.py': '', '.venv/bin/python': '' });
+    expect(await detectRunner(dir, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: '.venv/bin/python -m pytest' });
+  });
   it('returns null for mixed python and js test files', async () => {
     const dir = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }) });
     expect(await detectRunner(dir, ['test/a.test.ts', 'tests/test_b.py'])).toBeNull();
