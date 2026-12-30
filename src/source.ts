@@ -12,18 +12,25 @@ export function indentOf(line: string): number {
   return m ? m[0].length : 0;
 }
 
+type TemplateFrame =
+  | { kind: 'template' }
+  | { kind: 'interpolation'; depth: number };
+
 // 0-based index of the line where the call whose `(` is on startIdx closes.
 export function callEndLine(lines: string[], startIdx: number): number {
   let depth = 0;
   let opened = false;
   let inBlock = false;
-  let inString: "'" | '"' | '`' | null = null;
+  let inString: "'" | '"' | null = null;
   let inRegex = false;
   let inRegexClass = false;
   let escape = false;
   let prevSig = '';
   let word = '';
   let prevWord = '';
+  // Template literals and their ${...} interpolations can contain backticks,
+  // quotes, braces and parentheses that must not affect call-depth scanning.
+  const template: TemplateFrame[] = [];
 
   const canStartRegex = (prev: string, pWord: string): boolean => {
     if (prev === '') return true;
@@ -42,6 +49,22 @@ export function callEndLine(lines: string[], startIdx: number): number {
 
       if (inBlock) {
         if (ch === '*' && next === '/') { inBlock = false; i++; }
+        continue;
+      }
+
+      const top = template[template.length - 1];
+      if (top?.kind === 'template') {
+        if (ch === '\\') { i++; continue; }
+        if (ch === '`') { template.pop(); prevSig = ch; prevWord = ''; word = ''; i++; continue; }
+        if (ch === '$' && next === '{') {
+          template.push({ kind: 'interpolation', depth: 1 });
+          i += 2;
+          prevSig = '';
+          prevWord = '';
+          word = '';
+          continue;
+        }
+        i++;
         continue;
       }
 
@@ -64,9 +87,28 @@ export function callEndLine(lines: string[], startIdx: number): number {
         continue;
       }
 
+      if (top?.kind === 'interpolation') {
+        if (ch === '{') {
+          top.depth++;
+          if (word) { prevWord = word; word = ''; }
+          prevSig = ch;
+          i++;
+          continue;
+        }
+        if (ch === '}') {
+          if (top.depth <= 1) template.pop();
+          else top.depth--;
+          if (word) { prevWord = word; word = ''; }
+          prevSig = ch;
+          i++;
+          continue;
+        }
+      }
+
       if (ch === '/' && next === '*') { if (word) { prevWord = word; word = ''; } inBlock = true; i++; continue; }
       if (ch === '/' && next === '/') { if (word) { prevWord = word; word = ''; } break; }
-      if (ch === "'" || ch === '"' || ch === '`') { if (word) { prevWord = word; word = ''; } inString = ch as "'" | '"' | '`'; continue; }
+      if (ch === "'" || ch === '"') { if (word) { prevWord = word; word = ''; } inString = ch; continue; }
+      if (ch === '`') { if (word) { prevWord = word; word = ''; } template.push({ kind: 'template' }); prevSig = ch; i++; continue; }
       if (ch === '/' && next !== '/' && next !== '*' && next !== '=' && canStartRegex(prevSig, prevWord)) {
         if (word) { prevWord = word; word = ''; }
         inRegex = true;
@@ -90,7 +132,7 @@ export function callEndLine(lines: string[], startIdx: number): number {
       if (!/\s/.test(ch)) prevSig = ch;
     }
 
-    if (inString !== '`') { inString = null; escape = false; }
+    if (inString) { inString = null; escape = false; }
     if (inRegex) { inRegex = false; inRegexClass = false; escape = false; }
     if (word) { prevWord = word; word = ''; }
     if (opened && depth <= 0) return j;

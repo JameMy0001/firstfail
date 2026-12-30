@@ -231,6 +231,7 @@ function callEndLine(lines, startIdx) {
   let prevSig = "";
   let word = "";
   let prevWord = "";
+  const template = [];
   const canStartRegex = (prev, pWord) => {
     if (prev === "") return true;
     if ("([,{=;:!&|?<>+-*%^~".includes(prev)) return true;
@@ -249,6 +250,31 @@ function callEndLine(lines, startIdx) {
           inBlock = false;
           i++;
         }
+        continue;
+      }
+      const top = template[template.length - 1];
+      if (top?.kind === "template") {
+        if (ch === "\\") {
+          i++;
+          continue;
+        }
+        if (ch === "`") {
+          template.pop();
+          prevSig = ch;
+          prevWord = "";
+          word = "";
+          i++;
+          continue;
+        }
+        if (ch === "$" && next === "{") {
+          template.push({ kind: "interpolation", depth: 1 });
+          i += 2;
+          prevSig = "";
+          prevWord = "";
+          word = "";
+          continue;
+        }
+        i++;
         continue;
       }
       if (inString) {
@@ -291,6 +317,29 @@ function callEndLine(lines, startIdx) {
         }
         continue;
       }
+      if (top?.kind === "interpolation") {
+        if (ch === "{") {
+          top.depth++;
+          if (word) {
+            prevWord = word;
+            word = "";
+          }
+          prevSig = ch;
+          i++;
+          continue;
+        }
+        if (ch === "}") {
+          if (top.depth <= 1) template.pop();
+          else top.depth--;
+          if (word) {
+            prevWord = word;
+            word = "";
+          }
+          prevSig = ch;
+          i++;
+          continue;
+        }
+      }
       if (ch === "/" && next === "*") {
         if (word) {
           prevWord = word;
@@ -307,12 +356,22 @@ function callEndLine(lines, startIdx) {
         }
         break;
       }
-      if (ch === "'" || ch === '"' || ch === "`") {
+      if (ch === "'" || ch === '"') {
         if (word) {
           prevWord = word;
           word = "";
         }
         inString = ch;
+        continue;
+      }
+      if (ch === "`") {
+        if (word) {
+          prevWord = word;
+          word = "";
+        }
+        template.push({ kind: "template" });
+        prevSig = ch;
+        i++;
         continue;
       }
       if (ch === "/" && next !== "/" && next !== "*" && next !== "=" && canStartRegex(prevSig, prevWord)) {
@@ -339,7 +398,7 @@ function callEndLine(lines, startIdx) {
       } else if (ch === ")") depth--;
       if (!/\s/.test(ch)) prevSig = ch;
     }
-    if (inString !== "`") {
+    if (inString) {
       inString = null;
       escape = false;
     }

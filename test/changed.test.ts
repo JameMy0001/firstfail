@@ -981,6 +981,18 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('keeps describe scope when a body template interpolation contains a closing paren', () => {
+    const content = [
+      "describe('d', () => {",
+      "  const x = `foo ${ '`' + ')' }) bar`;",
+      "  it('a', () => { expect(1).toBe(1); });",
+      '});',
+    ].join('\n');
+    expect(findTestBlocks('test/x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd a', startLine: 3, endLine: 3 },
+    ]);
+  });
+
   it("finds JS test blocks with escaped quotes in names", () => {
     const content = "describe('d', () => {\n  it('it\\'s ok', () => {\n    expect(1).toBe(1);\n  });\n});";
     const blocks = findTestBlocks('test/x.test.ts', content, 'vitest');

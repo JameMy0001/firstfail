@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Track template literal `${...}` interpolation when finding call end lines, so a backtick or parenthesis inside an interpolation can no longer end a `describe` block early and drop its ancestor title.
 - Treat backtick test names containing `${` as dynamic rather than matching a bogus static name that stops at a backtick inside the interpolation.
 - Track template literal `${...}` interpolation state while stripping comments, so a backtick inside a multiline template interpolation can no longer hide later test declarations or make their block boundaries wrong.
 - Tokenize `--test-cmd` with the quote-aware command splitter when producing wrapper diagnostics, so quoted environment assignments such as `env FOO="a b" npm test` still get the wrapper-specific error message.
