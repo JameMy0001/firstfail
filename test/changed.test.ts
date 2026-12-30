@@ -403,4 +403,23 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('keeps JS block boundaries when a regex literal contains a paren', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it('has regex', () => {",
+      "    const re = /(/;",
+      "    expect(true).toBe(true);",
+      "  });",
+      "",
+      "  it('second', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd has regex', startLine: 2, endLine: 5 },
+      { name: 'd second', startLine: 7, endLine: 9 },
+    ]);
+  });
+
 });

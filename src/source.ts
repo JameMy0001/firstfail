@@ -18,52 +18,61 @@ export function callEndLine(lines: string[], startIdx: number): number {
   let opened = false;
   let inBlock = false;
   let inString: "'" | '"' | '`' | null = null;
+  let inRegex = false;
+  let inRegexClass = false;
   let escape = false;
+  let prevSig = '';
+
+  const canStartRegex = (prev: string): boolean => prev === '' || '([,{=;:!&|?<>+-*%^~'.includes(prev);
+
   for (let j = startIdx; j < lines.length; j++) {
     const line = lines[j];
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
       const next = line[i + 1];
+
       if (inBlock) {
-        if (ch === '*' && next === '/') {
-          inBlock = false;
-          i++;
-        }
+        if (ch === '*' && next === '/') { inBlock = false; i++; }
         continue;
       }
+
       if (inString) {
-        if (escape) {
-          escape = false;
-          continue;
-        }
-        if (ch === '\\') {
-          escape = true;
-          continue;
-        }
-        if (ch === inString) inString = null;
+        if (escape) { escape = false; continue; }
+        if (ch === '\\') { escape = true; continue; }
+        if (ch === inString) { prevSig = ch; inString = null; }
         continue;
       }
-      if (ch === '/' && next === '*') {
-        inBlock = true;
-        i++;
+
+      if (inRegex) {
+        if (escape) { escape = false; continue; }
+        if (ch === '\\') { escape = true; continue; }
+        if (inRegexClass) {
+          if (ch === ']') inRegexClass = false;
+          continue;
+        }
+        if (ch === '[') { inRegexClass = true; continue; }
+        if (ch === '/') { inRegex = false; prevSig = '/'; }
         continue;
       }
+
+      if (ch === '/' && next === '*') { inBlock = true; i++; continue; }
       if (ch === '/' && next === '/') break;
-      if (ch === "'" || ch === '"' || ch === '`') {
-        inString = ch;
+      if (ch === "'" || ch === '"' || ch === '`') { inString = ch as "'" | '"' | '`'; continue; }
+      if (ch === '/' && next !== '/' && next !== '*' && next !== '=' && canStartRegex(prevSig)) {
+        inRegex = true;
+        inRegexClass = false;
+        escape = false;
         continue;
       }
-      if (ch === '(') {
-        depth++;
-        opened = true;
-      } else if (ch === ')') {
-        depth--;
-      }
+
+      if (ch === '(') { depth++; opened = true; }
+      else if (ch === ')') depth--;
+
+      if (!/\s/.test(ch)) prevSig = ch;
     }
-    if (inString !== '`') {
-      inString = null;
-      escape = false;
-    }
+
+    if (inString !== '`') { inString = null; escape = false; }
+    if (inRegex) { inRegex = false; inRegexClass = false; escape = false; }
     if (opened && depth <= 0) return j;
   }
   return lines.length - 1;
