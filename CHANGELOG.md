@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Return a structured infra error (instead of throwing) when a runner adapter fails to build test arguments.
+
 - Treat `test.describe(...)` / `test.describe.each(...)` as describe scopes (not test-case blocks) so nested JS/TS test names keep their full describe path.
 - Recognize `fit`/`xit`/`xtest`/`xspecify` and `fdescribe`/`xdescribe` aliases when detecting changed JS/TS test blocks.
 

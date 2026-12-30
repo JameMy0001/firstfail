@@ -369,4 +369,18 @@ describe('runTests infra errors', () => {
     expect(result.infraError).not.toContain('code null');
     expect(result.report.cases).toEqual([]);
   });
+
+  it('returns infra error when adapter buildArgs throws', async () => {
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} -e ""`,
+      adapter: { id: 'vitest', buildArgs: () => { throw new Error('boom-build'); }, async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: ['test/a.test.ts'],
+      cwd: process.cwd(),
+      reportPath: join(process.cwd(), 'missing.json'),
+      timeoutMs: 5000,
+    });
+    expect(result.infraError).toContain('boom-build');
+    expect(result.report.cases).toEqual([]);
+  });
 });

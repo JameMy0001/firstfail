@@ -46,17 +46,6 @@ export function killActiveChildren(): void {
 }
 
 export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport; infraError?: string }> {
-  const argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  // Leading KEY=VALUE tokens are treated as environment overrides.
-  while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
-    const token = argv.shift() as string;
-    const eq = token.indexOf('=');
-    env[token.slice(0, eq)] = token.slice(eq + 1);
-  }
-  if (argv.length === 0) {
-    return Promise.resolve({ report: emptyReport(), infraError: 'empty test command' });
-  }
   const timeoutMs = opts.timeoutMs ?? 300000;
   return new Promise((resolve) => {
     let settled = false;
@@ -69,6 +58,24 @@ export function runTests(opts: RunTestsOptions): Promise<{ report: RunnerReport;
       if (timer) clearTimeout(timer);
       resolve(r);
     };
+    let argv: string[];
+    try {
+      argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
+    } catch (e) {
+      done({ report: emptyReport(), infraError: `failed to build test command: ${e instanceof Error ? e.message : String(e)}` });
+      return;
+    }
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    // Leading KEY=VALUE tokens are treated as environment overrides.
+    while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
+      const token = argv.shift() as string;
+      const eq = token.indexOf('=');
+      env[token.slice(0, eq)] = token.slice(eq + 1);
+    }
+    if (argv.length === 0) {
+      done({ report: emptyReport(), infraError: 'empty test command' });
+      return;
+    }
     let child: ChildProcess;
     try {
       child = spawn(argv[0], argv.slice(1), {

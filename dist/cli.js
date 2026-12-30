@@ -5093,16 +5093,6 @@ function killActiveChildren() {
   for (const child of active) killTree(child);
 }
 function runTests(opts) {
-  const argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
-  const env = { ...process.env };
-  while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
-    const token = argv.shift();
-    const eq = token.indexOf("=");
-    env[token.slice(0, eq)] = token.slice(eq + 1);
-  }
-  if (argv.length === 0) {
-    return Promise.resolve({ report: emptyReport(), infraError: "empty test command" });
-  }
   const timeoutMs = opts.timeoutMs ?? 3e5;
   return new Promise((resolve3) => {
     let settled = false;
@@ -5115,6 +5105,23 @@ function runTests(opts) {
       if (timer) clearTimeout(timer);
       resolve3(r);
     };
+    let argv;
+    try {
+      argv = [...splitCommand(opts.command), ...opts.adapter.buildArgs(opts.testFiles, opts.reportPath)];
+    } catch (e) {
+      done({ report: emptyReport(), infraError: `failed to build test command: ${e instanceof Error ? e.message : String(e)}` });
+      return;
+    }
+    const env = { ...process.env };
+    while (argv.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[0])) {
+      const token = argv.shift();
+      const eq = token.indexOf("=");
+      env[token.slice(0, eq)] = token.slice(eq + 1);
+    }
+    if (argv.length === 0) {
+      done({ report: emptyReport(), infraError: "empty test command" });
+      return;
+    }
     let child;
     try {
       child = spawn(argv[0], argv.slice(1), {
