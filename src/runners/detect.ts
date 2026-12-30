@@ -54,7 +54,7 @@ const NODE_VALUE_FLAGS = new Set([
   '--max-semi-space-size', '--stack-size', '--v8-pool-size', '--inspect-port', '--debug-port',
   '--openssl-config', '--icu-data-dir',
 ]);
-const PYTHON_VALUE_FLAGS = new Set(['-w', '-x', '-q', '--check-hash-based-pycs']);
+const PYTHON_VALUE_FLAGS = new Set(['-w', '-x', '--check-hash-based-pycs']);
 
 function baseToken(token: string): string {
   return token.replace(/\\/g, '/').split('/').pop() ?? token;
@@ -212,7 +212,12 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
       if (t === '--' || t === '-c' || t === '-') return null;
       if (t === '-m') return runnerFromPython(baseToken(tokens[i + 1] ?? ''));
       if (t.startsWith('-')) {
-        if (!t.includes('=') && PYTHON_VALUE_FLAGS.has(t)) i++;
+        if (!t.includes('=') && PYTHON_VALUE_FLAGS.has(t)) {
+          // `-x` collides with value flag `-X` after lowercasing. Python's
+          // boolean `-x` is never followed by a dash-prefixed option value.
+          const next = tokens[i + 1] ?? '';
+          if (t !== '-x' || (next !== '' && !next.startsWith('-'))) i++;
+        }
         continue;
       }
       return null; // script path before -m

@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Fix Python runner detection for boolean flags such as `python -q -m pytest` and `python -x -m pytest` (previously the lowercased `-q`/`-x` flags were treated as taking a value and swallowed `-m`).
 - Preserve duplicate Mocha test titles in JSON report parsing instead of dropping later duplicates; this restores duplicate-name detection and prevents a false `PROVEN` when a repeated title hides a failing changed test.
 - Fix runner detection for wrapper options (`conda run -n/--name`, `poetry -C`, `uv run --with`, `env -C`, `pnpm -F`, `yarn -C`, `python -W/-X`) and match short flags case-insensitively after command lowercasing.
 - Reject unexpected positional arguments after `check` (for example `firstfail check test/foo.test.js`) instead of silently ignoring them and running an unfiltered check.

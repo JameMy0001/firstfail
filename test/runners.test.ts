@@ -293,6 +293,10 @@ describe('detect', () => {
     expect(runnerFromCommand('yarn -C pkg jest')).toBe('jest');
     expect(runnerFromCommand('python -W ignore -m pytest')).toBe('pytest');
     expect(runnerFromCommand('python3 -X dev -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -q -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -x -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -B -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -x script.py')).toBeNull();
   });
 
   it('recognizes node --test command shim suffix variants', () => {

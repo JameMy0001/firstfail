@@ -5370,7 +5370,7 @@ var NODE_VALUE_FLAGS = /* @__PURE__ */ new Set([
   "--openssl-config",
   "--icu-data-dir"
 ]);
-var PYTHON_VALUE_FLAGS = /* @__PURE__ */ new Set(["-w", "-x", "-q", "--check-hash-based-pycs"]);
+var PYTHON_VALUE_FLAGS = /* @__PURE__ */ new Set(["-w", "-x", "--check-hash-based-pycs"]);
 function baseToken(token) {
   return token.replace(/\\/g, "/").split("/").pop() ?? token;
 }
@@ -5503,7 +5503,10 @@ function runnerFromCommand(cmd) {
       if (t === "--" || t === "-c" || t === "-") return null;
       if (t === "-m") return runnerFromPython(baseToken(tokens[i + 1] ?? ""));
       if (t.startsWith("-")) {
-        if (!t.includes("=") && PYTHON_VALUE_FLAGS.has(t)) i++;
+        if (!t.includes("=") && PYTHON_VALUE_FLAGS.has(t)) {
+          const next = tokens[i + 1] ?? "";
+          if (t !== "-x" || next !== "" && !next.startsWith("-")) i++;
+        }
         continue;
       }
       return null;
