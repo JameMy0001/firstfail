@@ -466,19 +466,75 @@ function findDescribeBlocks(_filePath, content, runner) {
   }
   return describes;
 }
+function stripBlockComments(line, inBlock) {
+  let code = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    const next = line[i + 1];
+    if (inBlock) {
+      if (ch === "*" && next === "/") {
+        inBlock = false;
+        i += 2;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      inBlock = true;
+      i += 2;
+      continue;
+    }
+    if (ch === "/" && next === "/") break;
+    if (ch === "'" || ch === '"' || ch === "`") {
+      const q = ch;
+      code += ch;
+      i++;
+      while (i < line.length) {
+        const c = line[i];
+        code += c;
+        i++;
+        if (c === "\\") {
+          if (i < line.length) {
+            code += line[i];
+            i++;
+          }
+          continue;
+        }
+        if (c === q) break;
+      }
+      continue;
+    }
+    code += ch;
+    i++;
+  }
+  return { code, inBlock };
+}
 function findDynamicDeclarations(runner, added, content) {
   if (runner === "pytest") return [];
   const lines = content.split("\n");
   const msgs = [];
+  let inBlock = false;
   for (let i = 0; i < lines.length; i++) {
-    const next1 = (lines[i + 1] ?? "").trim();
-    const next2 = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? (lines[i + 2] ?? "").trim() : "";
-    const next3 = (next1 === "" || next1.startsWith("//") || next1.startsWith("/*")) && (next2 === "" || next2.startsWith("//") || next2.startsWith("/*")) ? (lines[i + 3] ?? "").trim() : "";
-    const joined1 = lines[i] + " " + next1;
-    const joined2 = next2 ? lines[i] + " " + next2 : joined1;
-    const joined3 = next3 ? lines[i] + " " + next3 : joined2;
-    const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
-    const isDynamic = DYNAMIC.test(stripLine(lines[i])) || DYNAMIC_NAME.test(lines[i]) || COMPUTED_NAME.test(lines[i]) || CONCAT_NAME.test(lines[i]) || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || DYNAMIC_NAME.test(joined3) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || COMPUTED_NAME.test(joined3) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2) || CONCAT_NAME.test(joined3));
+    const raw = lines[i] ?? "";
+    const stripped = stripBlockComments(raw, inBlock);
+    inBlock = stripped.inBlock;
+    const line = stripped.code;
+    const nextStripped = (j) => {
+      if (j >= lines.length) return "";
+      let b = inBlock;
+      for (let k = i + 1; k < j; k++) b = stripBlockComments(lines[k] ?? "", b).inBlock;
+      return stripBlockComments(lines[j] ?? "", b).code.trim();
+    };
+    const next1 = nextStripped(i + 1);
+    const next2 = next1 === "" || next1.startsWith("//") || next1.startsWith("/*") ? nextStripped(i + 2) : "";
+    const next3 = (next1 === "" || next1.startsWith("//") || next1.startsWith("/*")) && (next2 === "" || next2.startsWith("//") || next2.startsWith("/*")) ? nextStripped(i + 3) : "";
+    const joined1 = line + " " + next1;
+    const joined2 = next2 ? line + " " + next2 : joined1;
+    const joined3 = next3 ? line + " " + next3 : joined2;
+    const openerOnly = /^\s*(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(line);
+    const isDynamic = DYNAMIC.test(stripLine(line)) || DYNAMIC_NAME.test(line) || COMPUTED_NAME.test(line) || CONCAT_NAME.test(line) || openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2) || DYNAMIC_NAME.test(joined3) || COMPUTED_NAME.test(joined1) || COMPUTED_NAME.test(joined2) || COMPUTED_NAME.test(joined3) || CONCAT_NAME.test(joined1) || CONCAT_NAME.test(joined2) || CONCAT_NAME.test(joined3));
     if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;

@@ -500,6 +500,21 @@ describe('identifyChangedCases', () => {
     expect(findDynamicDeclarations('vitest', new Set([2]), content)).toEqual([]);
   });
 
+  it('does not flag dynamic-looking test syntax inside block comments', () => {
+    const content = [
+      "describe('d', () => {",
+      '  /*',
+      "    it.each([1,2])('adds %i', (n) => {});",
+      "    it(nameVar, () => {});",
+      '  */',
+      "  it('real', () => { expect(1).toBe(1); });",
+      '});',
+      '',
+    ].join('\n');
+    const msgs = findDynamicDeclarations('vitest', new Set([3, 4, 6]), content);
+    expect(msgs).toEqual([]);
+  });
+
   it('keeps JS block boundaries when a regex literal contains a paren', () => {
     const content = [
       "describe('d', () => {",
