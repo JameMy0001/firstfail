@@ -124,10 +124,10 @@ export function findDynamicDeclarations(runner: RunnerId, added: Set<number>, co
     const next2 = (next1 === '' || next1.startsWith('//') || next1.startsWith('/*')) ? (lines[i + 2] ?? '').trim() : '';
     const joined1 = lines[i] + ' ' + next1;
     const joined2 = next2 ? lines[i] + ' ' + next2 : joined1;
-    const opener = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(/.test(lines[i]);
+    const openerOnly = /^\s*(?:it|test|describe|suite|context|specify)(?:\.\w+)*\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.test(lines[i]);
     const isDynamic = DYNAMIC.test(stripLine(lines[i]))
       || DYNAMIC_NAME.test(lines[i])
-      || (opener && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2)));
+      || (openerOnly && (DYNAMIC_NAME.test(joined1) || DYNAMIC_NAME.test(joined2)));
     if (!isDynamic) continue;
     const startLine = i + 1;
     const endLine = callEndLine(lines, i) + 1;

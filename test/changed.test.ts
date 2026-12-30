@@ -352,4 +352,11 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('does not flag parent describe when only child test name is a dynamic template literal', () => {
+    const content = "describe('math', () => {\n  it(`adds ${n}`, () => { expect(1).toBe(1); });\n});\n";
+    const msgs = findDynamicDeclarations('vitest', new Set([2]), content);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('line 2');
+  });
+
 });
