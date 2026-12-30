@@ -22,8 +22,17 @@ export function callEndLine(lines: string[], startIdx: number): number {
   let inRegexClass = false;
   let escape = false;
   let prevSig = '';
+  let word = '';
+  let prevWord = '';
 
-  const canStartRegex = (prev: string): boolean => prev === '' || '([,{=;:!&|?<>+-*%^~'.includes(prev);
+  const canStartRegex = (prev: string, pWord: string): boolean => {
+    if (prev === '') return true;
+    if ('([,{=;:!&|?<>+-*%^~'.includes(prev)) return true;
+    if (/[A-Za-z0-9_$]/.test(prev)) {
+      return /^(?:return|throw|case|delete|void|typeof|new|in|of|instanceof|yield|await|else|do|default)$/.test(pWord);
+    }
+    return false;
+  };
 
   for (let j = startIdx; j < lines.length; j++) {
     const line = lines[j];
@@ -39,7 +48,7 @@ export function callEndLine(lines: string[], startIdx: number): number {
       if (inString) {
         if (escape) { escape = false; continue; }
         if (ch === '\\') { escape = true; continue; }
-        if (ch === inString) { prevSig = ch; inString = null; }
+        if (ch === inString) { prevSig = ch; prevWord = ''; inString = null; }
         continue;
       }
 
@@ -51,18 +60,28 @@ export function callEndLine(lines: string[], startIdx: number): number {
           continue;
         }
         if (ch === '[') { inRegexClass = true; continue; }
-        if (ch === '/') { inRegex = false; prevSig = '/'; }
+        if (ch === '/') { inRegex = false; prevSig = '/'; prevWord = ''; }
         continue;
       }
 
-      if (ch === '/' && next === '*') { inBlock = true; i++; continue; }
-      if (ch === '/' && next === '/') break;
-      if (ch === "'" || ch === '"' || ch === '`') { inString = ch as "'" | '"' | '`'; continue; }
-      if (ch === '/' && next !== '/' && next !== '*' && next !== '=' && canStartRegex(prevSig)) {
+      if (ch === '/' && next === '*') { if (word) { prevWord = word; word = ''; } inBlock = true; i++; continue; }
+      if (ch === '/' && next === '/') { if (word) { prevWord = word; word = ''; } break; }
+      if (ch === "'" || ch === '"' || ch === '`') { if (word) { prevWord = word; word = ''; } inString = ch as "'" | '"' | '`'; continue; }
+      if (ch === '/' && next !== '/' && next !== '*' && next !== '=' && canStartRegex(prevSig, prevWord)) {
+        if (word) { prevWord = word; word = ''; }
         inRegex = true;
         inRegexClass = false;
         escape = false;
         continue;
+      }
+
+      if (/[A-Za-z0-9_$]/.test(ch)) {
+        word += ch;
+        prevSig = ch;
+        continue;
+      } else if (word) {
+        prevWord = word;
+        word = '';
       }
 
       if (ch === '(') { depth++; opened = true; }
@@ -73,6 +92,7 @@ export function callEndLine(lines: string[], startIdx: number): number {
 
     if (inString !== '`') { inString = null; escape = false; }
     if (inRegex) { inRegex = false; inRegexClass = false; escape = false; }
+    if (word) { prevWord = word; word = ''; }
     if (opened && depth <= 0) return j;
   }
   return lines.length - 1;

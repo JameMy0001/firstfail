@@ -523,6 +523,25 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('keeps JS block boundaries when a regex literal follows return', () => {
+    const content = [
+      "describe('d', () => {",
+      "  it('a', () => {",
+      "    const x = 'x';",
+      "    return /(/.test(x);",
+      "  });",
+      "  it('b', () => {",
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      '',
+    ].join('\n');
+    expect(findTestBlocks('x.test.ts', content, 'vitest')).toEqual([
+      { name: 'd a', startLine: 2, endLine: 5 },
+      { name: 'd b', startLine: 6, endLine: 8 },
+    ]);
+  });
+
   it('finds fit/xit/fdescribe/xdescribe blocks', () => {
     const src = [
       "describe('d', () => {",
