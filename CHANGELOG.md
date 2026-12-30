@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Treat `--experimental-default-type` as a value-taking node flag when detecting `node --test` commands (prevents false script-mode rejection when its value appears before `--test`).
 - Clarify `--test-cmd` error for `bun test` (not a supported runner) instead of reporting it as a generic unsupported command.
 
 - Clarify unsupported `--test-cmd` errors when a `node ... --test` command is a script invocation (advise passing `node --test ...` directly).- Treat node test coverage value flags (`--test-coverage-exclude/include/branches/functions/lines`) as value-taking when detecting `node --test` commands (prevents false script-mode rejection when these flags appear before `--test`).
