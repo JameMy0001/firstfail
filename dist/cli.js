@@ -479,6 +479,7 @@ function identifyChangedCases(input) {
     }
     if (input.runner !== "pytest") {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
+      let best;
       for (const desc of describes) {
         const touchedDesc = [...added].some((ln) => ln >= desc.startLine && ln <= desc.endLine);
         if (!touchedDesc) continue;
@@ -486,8 +487,11 @@ function identifyChangedCases(input) {
           (ln) => ln >= desc.startLine && ln <= desc.endLine && !blocks.some((b) => ln >= b.startLine && ln <= b.endLine)
         );
         if (!touchedOutsideBlock) continue;
+        if (!best || desc.endLine - desc.startLine < best.endLine - best.startLine) best = desc;
+      }
+      if (best) {
         for (const block of blocks) {
-          if (block.startLine < desc.startLine || block.endLine > desc.endLine) continue;
+          if (block.startLine < best.startLine || block.endLine > best.endLine) continue;
           const matched = fileCases.filter((c) => c.name === block.name || c.name.startsWith(`${block.name}[`));
           if (matched.length === 0) {
             ambiguous.push(`cannot match changed test "${block.name}" at ${tf.path}:${block.startLine} to a reported test case`);
