@@ -58,6 +58,26 @@ describe('git utilities', () => {
     expect((await addedLines(dir, base, head)).get('a.txt')).toEqual(new Set([3]));
     expect(await readAt(dir, base, 'a.txt')).toBe('a\nb\nc\n');
   });
+  it('addedLines handles paths with spaces and quoted characters', async () => {
+    const spaced = 'test dir/cart.test.js';
+    const quoted = 'test dir/quo"te.test.js';
+    const initial = "it('one', () => {});\n";
+    const changed = `${initial}it('two', () => {});\n`;
+    const dir = createRepo({ [spaced]: initial, [quoted]: initial });
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    const head = commitFiles(dir, { [spaced]: changed, [quoted]: changed });
+    const adds = await addedLines(dir, base, head);
+    expect(adds.get(spaced)).toEqual(new Set([2]));
+    expect(adds.get(quoted)).toEqual(new Set([2]));
+  });
+  it('addedLines is unaffected by diff.noprefix and diff.mnemonicPrefix config', async () => {
+    const dir = createRepo({ 'a.txt': 'a\n' });
+    gitOut(dir, ['config', 'diff.noprefix', 'true']);
+    gitOut(dir, ['config', 'diff.mnemonicPrefix', 'true']);
+    const base = gitOut(dir, ['rev-parse', 'HEAD']);
+    const head = commitFiles(dir, { 'a.txt': 'a\nb\n' });
+    expect((await addedLines(dir, base, head)).get('a.txt')).toEqual(new Set([2]));
+  });
   it('reports all lines as added for a renamed file', async () => {
     const dir = createRepo({ 'test/old.test.js': "it('a', () => {});\n" });
     const base = gitOut(dir, ['rev-parse', 'HEAD']);

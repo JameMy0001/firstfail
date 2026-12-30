@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Parse `git diff` headers for files with spaces or quoted characters (and force explicit diff prefixes so `diff.noprefix`/`diff.mnemonicPrefix` config cannot hide added lines), restoring precise changed-case attribution for tests in such paths.
 - Resolve wrapper prefixes to the actual command before identifying the test runner, so runner names passed as options or arguments (for example `pytest -k vitest`, `jest -t vitest`, `mocha -g vitest`, or `pytest tests/vitest`) no longer misdetect the runner and select the wrong reporter adapter.
 - Parse nested `node --test` JUnit suites recursively and prefix case names with their `describe` ancestor names, matching changed-case attribution (fixes false `ERROR` verdicts for nested `describe` blocks and avoids dropping nested testcases).
 - Ignore pytest test/class declarations and block boundaries inside Python comments and multi-line strings (triple-quoted docstrings, embedded code samples) when attributing changed tests.

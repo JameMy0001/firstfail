@@ -65,19 +65,73 @@ async function changedFiles(cwd, baseSha, headSha) {
   }
   return files;
 }
+function unquoteGitPath(raw) {
+  const trimmed = raw.endsWith("	") ? raw.slice(0, -1) : raw;
+  if (!trimmed.startsWith('"')) return trimmed;
+  if (trimmed.length < 2 || !trimmed.endsWith('"')) return null;
+  const body = trimmed.slice(1, -1);
+  let out = "";
+  for (let i = 0; i < body.length; ) {
+    const ch = body[i];
+    if (ch !== "\\") {
+      out += ch;
+      i++;
+      continue;
+    }
+    i++;
+    if (i >= body.length) return null;
+    const esc = body[i++];
+    const simple = {
+      a: "\x07",
+      b: "\b",
+      t: "	",
+      n: "\n",
+      v: "\v",
+      f: "\f",
+      r: "\r",
+      '"': '"',
+      "\\": "\\"
+    };
+    if (esc in simple) {
+      out += simple[esc];
+      continue;
+    }
+    if (esc >= "0" && esc <= "7") {
+      let oct = esc;
+      while (oct.length < 3 && i < body.length && body[i] >= "0" && body[i] <= "7") oct += body[i++];
+      out += String.fromCharCode(parseInt(oct, 8));
+      continue;
+    }
+    out += esc;
+  }
+  return out;
+}
 async function addedLines(cwd, baseSha, headSha) {
-  const res = await git(cwd, ["-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-renames", baseSha, headSha]);
+  const res = await git(cwd, [
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "-U0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-renames",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+    baseSha,
+    headSha
+  ]);
   if (res.code !== 0) throw new ToolError(`git diff failed: ${res.stderr.trim()}`);
   const map = /* @__PURE__ */ new Map();
   let current = null;
   for (const line of res.stdout.split("\n")) {
-    if (line.startsWith("+++ b/")) {
-      current = line.slice(6);
-      if (!map.has(current)) map.set(current, /* @__PURE__ */ new Set());
-      continue;
-    }
     if (line.startsWith("+++ ")) {
-      current = null;
+      const parsed = unquoteGitPath(line.slice(4));
+      if (parsed !== null && parsed.startsWith("b/")) {
+        current = parsed.slice(2);
+        if (!map.has(current)) map.set(current, /* @__PURE__ */ new Set());
+      } else {
+        current = null;
+      }
       continue;
     }
     if (!current) continue;
