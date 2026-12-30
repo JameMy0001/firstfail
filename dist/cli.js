@@ -317,7 +317,7 @@ function hookFailureLine(content, failureMessage, file) {
 
 // src/changed.ts
 var JS_DECL = /^(\s*)(?:fit|xit|xtest|xspecify|it|test(?!\.(?:describe|step|beforeEach|afterEach|beforeAll|afterAll)\b)|specify)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.*?)\2/;
-var JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.*?)\2/;
+var JS_DESC = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"`])(.*?)\2/;
 var PY_DEF = /^(\s*)(?:async\s+)?def\s+(test_\w+)\s*\(/;
 var PY_CLASS = /^(\s*)class\s+([A-Za-z_]\w*)\s*[:(]/;
 var DYNAMIC = /\b(?:fdescribe|xdescribe|fit|xit|xtest|xspecify|it|test|describe|suite|context|specify)(?:\.\w+)*\.(?:each|for)\b|^\s*\.(?:each|for)\b/;
@@ -398,7 +398,7 @@ function findTestBlocks(filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = lines[i + k].trim();
@@ -448,7 +448,7 @@ function findDescribeBlocks(_filePath, content, runner) {
   for (let i = 0; i < lines.length; i++) {
     let m = JS_DESC.exec(lines[i]);
     if (!m) {
-      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
+      const open = /^(\s*)(?:fdescribe|xdescribe|describe|suite|context|test\.describe)(?:\.(?!(?:beforeEach|afterEach|beforeAll|afterAll|step|configure|use|extend|setTimeout|slow|info)\b)\w+)*(?:\s*<[^(\n]*>)?\s*\(\s*(?:\/\*.*?\*\/\s*)?$/.exec(lines[i]);
       if (open) {
         for (let k = 1; k <= 3 && i + k < lines.length; k++) {
           const next = lines[i + k].trim();

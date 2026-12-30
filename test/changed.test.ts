@@ -797,4 +797,27 @@ describe('identifyChangedCases', () => {
       { name: 'd ', startLine: 5, endLine: 7 },
     ]);
   });
+
+  it('does not treat named describe hooks as describe scopes', () => {
+    const content = [
+      "describe('d', () => {",
+      "  describe.beforeEach('setup', () => {",
+      '    doSetup();',
+      '  });',
+      "  it('works', () => {",
+      '    expect(1).toBe(1);',
+      '  });',
+      '});',
+    ].join('\n') + '\n';
+    const r = report(['d works'], 'test/x.test.ts');
+    const { cases, ambiguous } = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: [{ path: 'test/x.test.ts', status: 'modified' }],
+      addedLines: new Map([['test/x.test.ts', new Set([3])]]),
+      headContents: new Map([['test/x.test.ts', content]]),
+      headReport: r,
+    });
+    expect(ambiguous).toEqual([]);
+    expect(cases.map((c) => c.name)).toEqual(['d works']);
+  });
 });
