@@ -223,10 +223,10 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
     // If a changed line is outside all test/describe blocks (top-level helper/import),
     // conservatively attribute all reported cases in that file unless this file
     // already has ambiguous dynamic/unmatchable declarations.
+    let touchedOutsideAllScopes = false;
     if (input.runner !== 'pytest') {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
       const targets = new Map<string, { startLine: number; endLine: number }>();
-      let touchedOutsideAllScopes = false;
       for (const ln of added) {
         if (blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) continue;
         let best: { startLine: number; endLine: number } | undefined;
@@ -248,10 +248,14 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
           }
         }
       }
-      const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
-      if (touchedOutsideAllScopes && !hadAmbiguous) {
-        for (const c of fileCases) pushCase(tf.path, c.name);
+    } else {
+      for (const ln of added) {
+        if (!blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) { touchedOutsideAllScopes = true; break; }
       }
+    }
+    const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
+    if (touchedOutsideAllScopes && !hadAmbiguous) {
+      for (const c of fileCases) pushCase(tf.path, c.name);
     }
   }
   if (cases.length === 0 && ambiguous.length === 0) {

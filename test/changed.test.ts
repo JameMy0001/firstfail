@@ -410,6 +410,19 @@ describe('identifyChangedCases', () => {
     expect(result.cases.map((c) => c.name)).toEqual(['existing']);
   });
 
+  it('falls back to all pytest file tests when a top-level import line changes', () => {
+    const content = "import pytest\n\n\ndef test_one():\n    assert 1 == 1\n\n\ndef test_two():\n    assert 2 == 2\n";
+    const result = identifyChangedCases({
+      runner: 'pytest',
+      testFiles: [{ path: 'tests/test_a.py', status: 'modified' }],
+      addedLines: new Map([['tests/test_a.py', new Set([1])]]),
+      headContents: new Map([['tests/test_a.py', content]]),
+      headReport: { cases: [{ file: 'tests/test_a.py', name: 'test_one', outcome: { kind: 'PASS' } }, { file: 'tests/test_a.py', name: 'test_two', outcome: { kind: 'PASS' } }], fileErrors: [] },
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name).sort()).toEqual(['test_one', 'test_two']);
+  });
+
   it('does not flag parent describe when only child test name is a dynamic template literal', () => {
     const content = "describe('math', () => {\n  it(`adds ${n}`, () => { expect(1).toBe(1); });\n});\n";
     const msgs = findDynamicDeclarations('vitest', new Set([2]), content);

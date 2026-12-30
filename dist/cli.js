@@ -477,10 +477,10 @@ function identifyChangedCases(input) {
         for (const c of matched) pushCase(tf.path, c.name);
       }
     }
+    let touchedOutsideAllScopes = false;
     if (input.runner !== "pytest") {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
       const targets = /* @__PURE__ */ new Map();
-      let touchedOutsideAllScopes = false;
       for (const ln of added) {
         if (blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) continue;
         let best;
@@ -502,10 +502,17 @@ function identifyChangedCases(input) {
           }
         }
       }
-      const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
-      if (touchedOutsideAllScopes && !hadAmbiguous) {
-        for (const c of fileCases) pushCase(tf.path, c.name);
+    } else {
+      for (const ln of added) {
+        if (!blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) {
+          touchedOutsideAllScopes = true;
+          break;
+        }
       }
+    }
+    const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
+    if (touchedOutsideAllScopes && !hadAmbiguous) {
+      for (const c of fileCases) pushCase(tf.path, c.name);
     }
   }
   if (cases.length === 0 && ambiguous.length === 0) {
