@@ -480,6 +480,7 @@ function identifyChangedCases(input) {
     if (input.runner !== "pytest") {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
       const targets = /* @__PURE__ */ new Map();
+      let touchedOutsideAllScopes = false;
       for (const ln of added) {
         if (blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) continue;
         let best;
@@ -488,6 +489,7 @@ function identifyChangedCases(input) {
           if (!best || desc.endLine - desc.startLine < best.endLine - best.startLine) best = desc;
         }
         if (best) targets.set(`${best.startLine}:${best.endLine}`, best);
+        else touchedOutsideAllScopes = true;
       }
       for (const target of targets.values()) {
         for (const block of blocks) {
@@ -499,6 +501,10 @@ function identifyChangedCases(input) {
             for (const c of matched) pushCase(tf.path, c.name);
           }
         }
+      }
+      const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
+      if (touchedOutsideAllScopes && !hadAmbiguous) {
+        for (const c of fileCases) pushCase(tf.path, c.name);
       }
     }
   }

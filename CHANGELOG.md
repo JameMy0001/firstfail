@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- When a changed JS/TS test file line is outside all test/describe blocks (for example a top-level import or helper), conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
+
 - When a JS/TS describe header changes, attribute only tests under the innermost changed describe (avoid over-including sibling describe tests).
 - When multiple JS/TS describe headers change in the same file, attribute tests for each changed describe scope (not just one).
 

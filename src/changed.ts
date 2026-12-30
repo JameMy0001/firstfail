@@ -220,9 +220,13 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
     }
     // A changed describe declaration/header can rename every child test; if the
     // edit is outside any test block but inside a describe, include its tests.
+    // If a changed line is outside all test/describe blocks (top-level helper/import),
+    // conservatively attribute all reported cases in that file unless this file
+    // already has ambiguous dynamic/unmatchable declarations.
     if (input.runner !== 'pytest') {
       const describes = findDescribeBlocks(tf.path, content, input.runner);
       const targets = new Map<string, { startLine: number; endLine: number }>();
+      let touchedOutsideAllScopes = false;
       for (const ln of added) {
         if (blocks.some((b) => ln >= b.startLine && ln <= b.endLine)) continue;
         let best: { startLine: number; endLine: number } | undefined;
@@ -231,6 +235,7 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
           if (!best || (desc.endLine - desc.startLine) < (best.endLine - best.startLine)) best = desc;
         }
         if (best) targets.set(`${best.startLine}:${best.endLine}`, best);
+        else touchedOutsideAllScopes = true;
       }
       for (const target of targets.values()) {
         for (const block of blocks) {
@@ -242,6 +247,10 @@ export function identifyChangedCases(input: IdentifyInput): { cases: ChangedCase
             for (const c of matched) pushCase(tf.path, c.name);
           }
         }
+      }
+      const hadAmbiguous = ambiguous.some((m) => m.includes(tf.path));
+      if (touchedOutsideAllScopes && !hadAmbiguous) {
+        for (const c of fileCases) pushCase(tf.path, c.name);
       }
     }
   }

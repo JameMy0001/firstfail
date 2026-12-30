@@ -377,15 +377,15 @@ describe('identifyChangedCases', () => {
     ].join('\n');
     expect(findDynamicDeclarations('vitest', new Set([3]), src)).toHaveLength(1);
   });
-  it('flags a modified test file with no touched test block instead of returning no cases', () => {
+  it('falls back to all file tests when a top-level import line changes', () => {
     const res = identifyChangedCases({
       runner: 'vitest', testFiles: modified,
       addedLines: new Map([['test/cart.test.ts', new Set([1])]]),
       headContents: new Map([['test/cart.test.ts', jsFile]]),
       headReport: report(['cart discounts', 'cart legacy']),
     });
-    expect(res.cases).toEqual([]);
-    expect(res.ambiguous).toHaveLength(1);
+    expect(res.ambiguous).toEqual([]);
+    expect(res.cases.map((c) => c.name).sort()).toEqual(['cart discounts', 'cart legacy']);
   });
   it('flags unmatched blocks as ambiguous', () => {
     const res = identifyChangedCases({
@@ -397,7 +397,7 @@ describe('identifyChangedCases', () => {
     expect(res.ambiguous).toHaveLength(1);
   });
 
-  it('reports file names when changed tests cannot be identified', () => {
+  it('falls back to file cases when a changed top-level line has no matching test block', () => {
     const content = "import { test } from 'vitest';\n\ntest('existing', () => {\n  expect(1).toBe(1);\n});\n";
     const result = identifyChangedCases({
       runner: 'vitest',
@@ -406,10 +406,8 @@ describe('identifyChangedCases', () => {
       headContents: new Map([['test/math.test.ts', content]]),
       headReport: { cases: [{ file: 'test/math.test.ts', name: 'existing', outcome: { kind: 'PASS' } }], fileErrors: [] },
     });
-    expect(result.cases).toEqual([]);
-    expect(result.ambiguous).toEqual([
-      'test files changed but no changed test cases could be identified (test/math.test.ts)',
-    ]);
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name)).toEqual(['existing']);
   });
 
   it('does not flag parent describe when only child test name is a dynamic template literal', () => {
@@ -559,4 +557,23 @@ describe('identifyChangedCases', () => {
     ]);
   });
 
+  it('falls back to all file tests when a top-level line outside describes changes', () => {
+    const content = [
+      "const helper = () => 2;",
+      "describe('d', () => {",
+      "  it('works', () => { expect(helper()).toBe(2); });",
+      "  it('also works', () => { expect(helper()).toBe(2); });",
+      "});",
+      "",
+    ].join('\n');
+    const result = identifyChangedCases({
+      runner: 'vitest',
+      testFiles: [{ path: 't.test.ts', status: 'modified' }],
+      addedLines: new Map([['t.test.ts', new Set([1])]]),
+      headContents: new Map([['t.test.ts', content]]),
+      headReport: report(['d works', 'd also works'], 't.test.ts'),
+    });
+    expect(result.ambiguous).toEqual([]);
+    expect(result.cases.map((c) => c.name).sort()).toEqual(['d also works', 'd works']);
+  });
 });
