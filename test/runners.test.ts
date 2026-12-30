@@ -252,6 +252,9 @@ describe('detect', () => {
     expect(runnerFromCommand('py -3 -m pytest')).toBe('pytest');
     expect(runnerFromCommand('C:\\\\Python312\\\\python.exe -m pytest')).toBe('pytest');
     expect(runnerFromCommand('/usr/bin/pytest')).toBe('pytest');
+    expect(runnerFromCommand('pytest-3')).toBe('pytest');
+    expect(runnerFromCommand('pytest-3.12 -q')).toBe('pytest');
+    expect(runnerFromCommand('pytest-cov')).toBeNull();
     expect(runnerFromCommand('env CI=1 npx vitest run')).toBe('vitest');
     expect(runnerFromCommand('FOO=bar pnpm exec jest')).toBe('jest');
     expect(runnerFromCommand('py.test -q')).toBe('pytest');

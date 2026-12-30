@@ -5186,7 +5186,8 @@ function runnerFromCommand(cmd) {
   if (has("vitest")) return "vitest";
   if (has("jest")) return "jest";
   if (has("mocha")) return "mocha";
-  if (has("pytest") || has("py.test")) return "pytest";
+  const base = (t) => t.replace(/\\/g, "/").split("/").pop() ?? t;
+  if (tokens.some((t) => /^(?:pytest|py\.test)(?:[-_]\d[\w.]*)?(?:\.(?:cmd|exe|js|mjs|cjs|ps1))?$/.test(base(t)))) return "pytest";
   return null;
 }
 async function readPackageJson(dir) {

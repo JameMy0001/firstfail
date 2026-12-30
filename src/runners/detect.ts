@@ -70,7 +70,8 @@ export function runnerFromCommand(cmd: string): RunnerId | null {
   if (has('vitest')) return 'vitest';
   if (has('jest')) return 'jest';
   if (has('mocha')) return 'mocha';
-  if (has('pytest') || has('py.test')) return 'pytest';
+  const base = (t: string) => t.replace(/\\/g, '/').split('/').pop() ?? t;
+  if (tokens.some((t) => /^(?:pytest|py\.test)(?:[-_]\d[\w.]*)?(?:\.(?:cmd|exe|js|mjs|cjs|ps1))?$/.test(base(t)))) return 'pytest';
   return null;
 }
 
