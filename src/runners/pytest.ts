@@ -30,7 +30,10 @@ function messageOf(node: unknown): string {
 
 function fromDottedName(dotted: string): string {
   if (!dotted) return '';
-  if (dotted.endsWith('.py')) return dotted.replace(/\./g, '/');
+  if (dotted.endsWith('.py')) {
+    if (dotted.includes('/') || dotted.includes('\\')) return dotted.replace(/\\/g, '/');
+    return `${dotted.slice(0, -3).split('.').join('/')}.py`;
+  }
   const parts = dotted.split('.');
   if (parts.length > 1 && (parts[parts.length - 1].startsWith('__init__'))) parts.pop();
   return `${parts.join('/')}.py`;

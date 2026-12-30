@@ -154,6 +154,15 @@ describe('parsePytestJunit', () => {
       ['tests/test_cart.py', 'test_y'],
     ]);
   });
+  it('keeps the .py extension when deriving paths from file-like test names', () => {
+    const xml = '<testsuite><testcase classname="" name="tests.test_x.py"/><testcase classname="" name="test_y.py"/><testcase classname="" name="tests/test_z.py"/></testsuite>';
+    const report = parsePytestJunit(xml, '/repo');
+    expect(report.cases.map((c) => [c.file, c.name])).toEqual([
+      ['tests/test_x.py', 'tests.test_x.py'],
+      ['test_y.py', 'test_y.py'],
+      ['tests/test_z.py', 'tests/test_z.py'],
+    ]);
+  });
   it('synthesizes LOAD_ERROR file entries when pytest aborts on conftest', () => {
     const report = pytestAdapter.noReport?.({
       stderr: "ImportError while loading conftest '/repo/tests/conftest.py'.\nModuleNotFoundError: No module named 'src'",
