@@ -252,6 +252,7 @@ describe('detect', () => {
     expect(runnerFromCommand('node --loader tsx --test')).toBe('node-test');
     expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
     expect(runnerFromCommand('node.exe --test test/foo.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('NODE_OPTIONS=--trace-warnings node --test')).toBe('node-test');
   });
 
   it('does not confuse node --test with runner names inside file paths', () => {
