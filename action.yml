@@ -157,7 +157,7 @@ runs:
         OUT="$RUNNER_TEMP/firstfail"
         test -f "$OUT/comment.md" || exit 0
         COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
-          --jq '.[] | select(.body | startswith("<!-- firstfail -->")) | .id' | tail -n 1)
+          --jq '.[] | select((.body // "") | startswith("<!-- firstfail -->")) | .id' | tail -n 1)
         if [ -n "$COMMENT_ID" ]; then
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
             -F body=@"$OUT/comment.md" >/dev/null

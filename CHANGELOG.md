@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Tolerate null PR comment bodies when scanning for the firstfail marker, so comment lookup does not fail with a jq type error.
 - Update only the firstfail PR comment marker instead of the last comment by the workflow user, so a newer unrelated bot comment is not edited.
 - Use a repository `.venv`/`venv` Python interpreter when auto-detecting pytest, so projects that only install pytest inside their virtualenv no longer fail with `python3: command not found` or missing pytest.
 - Reject absolute and normalized changed-test paths in `--test-cmd` (for example `/repo/test/cart.test.js` or `test/../test/cart.test.js`), not only the exact repo-relative form.

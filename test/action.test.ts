@@ -57,8 +57,13 @@ describe('action.yml', () => {
   it('updates the marker comment instead of the last user comment', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
     expect(action).not.toContain('--edit-last');
-    expect(action).toContain('select(.body | startswith("<!-- firstfail -->"))');
+    expect(action).toContain('select((.body // "") | startswith("<!-- firstfail -->"))');
     expect(action).toContain('--method PATCH');
     expect(action).toContain('repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID');
+  });
+
+  it('tolerates null comment bodies when scanning for the marker', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('select((.body // \"\") | startswith(\"<!-- firstfail -->\"))');
   });
 });
