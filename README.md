@@ -75,7 +75,7 @@ Example (`--format json`):
 ```json
 {
   "schemaVersion": 1,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "verdict": "PROVEN",
   "exitCode": 0,
   "reason": "1 changed test(s): 1 PROVEN",
@@ -153,7 +153,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - uses: JameMy0001/firstfail@v0.2.0
+      - uses: JameMy0001/firstfail@v0.3.0
         with:
           if-no-tests: pass
           comment: true
@@ -214,7 +214,7 @@ exit "$status"
 ### Use action outputs in later steps
 
 ```yaml
-      - uses: JameMy0001/firstfail@v0.2.0
+      - uses: JameMy0001/firstfail@v0.3.0
         id: firstfail
         with:
           if-no-tests: pass

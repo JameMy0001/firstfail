@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 0.3.0 - 2026-12-31
 - Reject `--test-cmd` pytest node ids that target a changed test file (for example `tests/test_cart.py::test_discount`), so firstfail does not run the file twice or accept an explicit test selection.
 - Detect a package-local `.venv`/`venv` Python interpreter for pytest when the repository root has no virtualenv, so monorepo Python packages do not fall back to a system Python missing pytest.
 - Stop scanning for `--json`/`--format` after `--` in CLI error formatting, so parse errors do not emit JSON just because `--json` appeared as a positional argument.
@@ -49,56 +49,39 @@ All notable changes to this project are documented here.
 - Treat `--disable-warning` / `--disable-warnings` as value-taking node flags when detecting `node --test` commands (prevents false script-mode rejection when warning type values appear before `--test`).
 - Treat `--experimental-default-type` as a value-taking node flag when detecting `node --test` commands (prevents false script-mode rejection when its value appears before `--test`).
 - Clarify `--test-cmd` error for `bun test` (not a supported runner) instead of reporting it as a generic unsupported command.
-
-- Clarify unsupported `--test-cmd` errors when a `node ... --test` command is a script invocation (advise passing `node --test ...` directly).- Treat node test coverage value flags (`--test-coverage-exclude/include/branches/functions/lines`) as value-taking when detecting `node --test` commands (prevents false script-mode rejection when these flags appear before `--test`).
-
+- Clarify unsupported `--test-cmd` errors when a `node ... --test` command is a script invocation (advise passing `node --test ...` directly).
+- Treat node test coverage value flags (`--test-coverage-exclude/include/branches/functions/lines`) as value-taking when detecting `node --test` commands (prevents false script-mode rejection when these flags appear before `--test`).
 - Treat `--test-shard` and `--test-global-setup` as value-taking node flags when detecting `node --test` commands (prevents false script-mode rejection when these flags appear before `--test`).
-
 - Recognize Windows/shim node executable suffixes (for example `node.cmd --test`, `nodejs.exe --test`) when detecting `node --test` runner commands.
 - Recognize versioned node executable names (for example `node20 --test`, `node-20 --test`, `nodejs18 --test`) when detecting `node --test` runner commands.
-
 - Recognize versioned pytest executable names like `pytest-3` / `pytest-3.12` when detecting the test runner (without misdetecting plugin names like `pytest-cov`).
 - Treat `env ...` command prefixes as part of the command when detecting wrapper `--test-cmd` usage (e.g. `env CI=1 npm test` now gets wrapper-specific guidance).
 - Avoid misdetecting `node -e/--eval/-p` or `node <script.ts> --test` script execution as the built-in `node --test` runner when `--test` is passed to a script.
-
 - Avoid misdetecting `node <script.js> --test` as the built-in `node --test` runner when `--test` is an argument to a script.
 - Treat leading `KEY=VALUE` env prefixes as part of the command when detecting wrapper `--test-cmd` usage (e.g. `CI=1 npm test` now gets the wrapper-specific guidance).
-
 - Recognize `py.test` / `py.test.exe` command forms as pytest when detecting the test runner.
-
 - Detect JS/TS test and describe declarations when the call parenthesis/name is placed on the next line after the test keyword (e.g. `it` followed by `('name', ...)`).
-
 - Avoid misdetecting the test runner when a file-path argument contains another runner name (e.g. `npx jest .../vitest-migration.test.ts` is detected as jest, not vitest).
 - Avoid treating Playwright config/utility calls like `test.use(...)` / `test.slow(...)` as test-case blocks (prevents false changed-test attribution).
 - When a modified/renamed JS/TS or pytest test file has no added diff lines, conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
-
 - Detect JS/TS test and describe declarations prefixed with `return`/`await`/`void`/`export` (e.g. `return it('name', ...)`) instead of silently skipping them.
-
 - Flag JS/TS test declarations whose name is a multiline template literal without a closing backtick on the same line as dynamic/ambiguous, preventing silent misses during changed-test detection.
 - Unescape JS/TS test and describe names when detecting changed test blocks, so escaped quotes (e.g. `it('it\\'s ok', ...)`) are matched correctly.
 - Ignore JS/TS test/describe declarations inside `/* ... */` block comments when detecting changed test blocks (prevents fake block matches from commented-out tests).
-
 - Avoid false dynamic-declaration warnings for JS/TS test-like syntax inside `/* ... */` block comments.
 - Avoid treating hook/config utility calls like `describe.beforeEach('name', ...)` as describe scopes, so changed hook lines are attributed to real tests instead of producing ambiguous no-match results.
 - Detect JS/TS test and describe declarations with empty string names (e.g. `it('', ...)`) instead of silently skipping them.
-
 - Detect JS/TS test and describe declarations that use TypeScript generic type arguments (e.g. `it<Type>('name', ...)`) instead of silently skipping them.
-
 - Avoid swallowing JS/TS test blocks when a regex literal follows a keyword like `return` (improves regex-vs-division scanning in test block boundary detection).
-
 - When a changed JS/TS test file line is outside all test/describe blocks (for example a top-level import or helper), conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
 - When a changed pytest test file line is outside all test blocks (for example a top-level import), conservatively attribute all reported test cases in that file instead of reporting no changed test cases.
-
 - When a JS/TS describe header changes, attribute only tests under the innermost changed describe (avoid over-including sibling describe tests).
 - When multiple JS/TS describe headers change in the same file, attribute tests for each changed describe scope (not just one).
-
 - Return a structured infra error (instead of throwing) when a runner adapter fails to build test arguments.
 - Return a structured infra error when runner post-processing (no-report fallback or report parsing setup) throws unexpectedly.
 - Attribute changed JS/TS describe declaration/header edits to the tests inside that describe scope (instead of reporting no changed test cases).
-
 - Treat `test.describe(...)` / `test.describe.each(...)` as describe scopes (not test-case blocks) so nested JS/TS test names keep their full describe path.
 - Recognize `fit`/`xit`/`xtest`/`xspecify` and `fdescribe`/`xdescribe` aliases when detecting changed JS/TS test blocks.
-
 - Clarified the auto-detection error when a changed JS/TS test file has no vitest/jest/mocha dependency in `package.json`.
 - Clarified the error when `--test-cmd` points to a wrapper script (for example `npm test`) instead of the runner command.
 - Flag `describe.each`/`test.concurrent.each` (and other chained dynamic declarations) as ambiguous instead of misidentifying changed cases.
