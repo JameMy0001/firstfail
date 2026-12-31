@@ -6316,6 +6316,7 @@ function wantsJson(argv) {
   let format;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === "--") break;
     if (a === "--json") {
       jsonFlag = true;
       continue;

@@ -100,6 +100,14 @@ describe('CLI', () => {
     expect(catchBlock).not.toContain("process.argv.includes('--json')");
   });
 
+  it('does not treat --json after -- as a format flag for parse errors', () => {
+    const res = run(projectRoot, ['check', '--bad', '--', '--json']);
+    expect(res.status).toBe(2);
+    expect(res.stdout.trim()).toBe('');
+    expect(res.stderr).toContain("Unknown option '--bad'");
+    expect(res.stderr).toContain('Usage:');
+  });
+
   it('reports unsupported --test-cmd clearly', () => {
     const dir = createRepo({
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",

@@ -32,6 +32,8 @@ function wantsJson(argv: string[]): boolean {
   let format: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // Respect end-of-options marker, same as parseArgs.
+    if (a === '--') break;
     if (a === '--json') {
       jsonFlag = true;
       continue;
