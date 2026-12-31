@@ -5985,7 +5985,7 @@ function runTests(opts) {
 }
 
 // src/check.ts
-var VERSION = true ? "0.2.0" : "0.0.0-dev";
+var VERSION = true ? "0.3.0" : "0.0.0-dev";
 function errorResult(reason, baseSha, headSha) {
   return { schemaVersion: 1, version: VERSION, verdict: "ERROR", exitCode: 2, reason, baseSha, headSha, changedCaseCount: 0, cases: [] };
 }
@@ -6320,7 +6320,7 @@ function formatGithub(result) {
 }
 
 // src/cli.ts
-var VERSION2 = true ? "0.2.0" : "0.0.0-dev";
+var VERSION2 = true ? "0.3.0" : "0.0.0-dev";
 var USAGE = `Usage: firstfail check [options]
 
 Options:
