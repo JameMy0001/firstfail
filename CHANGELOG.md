@@ -3,6 +3,7 @@
 All notable changes to this project are documented here.
 
 ## Unreleased
+- Reject `--test-cmd` pytest node ids that target a changed test file (for example `tests/test_cart.py::test_discount`), so firstfail does not run the file twice or accept an explicit test selection.
 - Detect a package-local `.venv`/`venv` Python interpreter for pytest when the repository root has no virtualenv, so monorepo Python packages do not fall back to a system Python missing pytest.
 - Stop scanning for `--json`/`--format` after `--` in CLI error formatting, so parse errors do not emit JSON just because `--json` appeared as a positional argument.
 - Tolerate null PR comment bodies when scanning for the firstfail marker, so comment lookup does not fail with a jq type error.

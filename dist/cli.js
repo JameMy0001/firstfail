@@ -6157,7 +6157,10 @@ async function runCheck(opts) {
       const explicitTestFile = cmdTokens.some((t) => {
         const n = norm(t);
         if (n === "") return false;
-        return repoTestAbs.includes(resolve3(cwd, n));
+        const candidates = [n];
+        const nodeIdIdx = n.indexOf("::");
+        if (nodeIdIdx > 0) candidates.push(n.slice(0, nodeIdIdx));
+        return candidates.some((c) => repoTestAbs.includes(resolve3(cwd, c)));
       });
       if (explicitTestFile) {
         return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);

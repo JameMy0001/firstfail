@@ -214,13 +214,17 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
       // the command would run the same file twice and report duplicate cases.
       // Compare resolved paths so absolute repo paths and normalized relative
       // forms (e.g. `test/../test/cart.test.js`) are rejected too.
+      // Also reject pytest node ids that target a changed file (file::test_name).
       const cmdTokens = splitCommand(testCmdArg);
       const norm = (s: string): string => s.replace(/\\/g, '/');
       const repoTestAbs = testPaths.map((p) => resolve(cwd, norm(p)));
       const explicitTestFile = cmdTokens.some((t) => {
         const n = norm(t);
         if (n === '') return false;
-        return repoTestAbs.includes(resolve(cwd, n));
+        const candidates = [n];
+        const nodeIdIdx = n.indexOf('::');
+        if (nodeIdIdx > 0) candidates.push(n.slice(0, nodeIdIdx));
+        return candidates.some((c) => repoTestAbs.includes(resolve(cwd, c)));
       });
       if (explicitTestFile) {
         return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);
