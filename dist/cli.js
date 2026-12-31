@@ -5758,10 +5758,32 @@ function commandFor(runner, prefix) {
   if (runner === "mocha") return `${prefix} mocha`;
   return `${prefix} jest`;
 }
-function pythonCommand(repoDir) {
-  for (const candidate of [".venv/bin/python", ".venv/Scripts/python.exe", "venv/bin/python", "venv/Scripts/python.exe"]) {
+function pythonCommand(repoDir, testFiles = []) {
+  const candidates = [".venv/bin/python", ".venv/Scripts/python.exe", "venv/bin/python", "venv/Scripts/python.exe"];
+  for (const candidate of candidates) {
     if (existsSync4(join3(repoDir, candidate))) return candidate;
   }
+  const found = /* @__PURE__ */ new Set();
+  for (const file of testFiles) {
+    const normalized = file.replace(/\\/g, "/");
+    let dir = dirname2(normalized);
+    if (dir === "." || dir === "/") dir = "";
+    let hit = null;
+    for (let cur = dir; cur !== null; cur = parentDir(cur)) {
+      for (const candidate of candidates) {
+        const rel = cur === "" ? candidate : `${cur}/${candidate}`;
+        if (existsSync4(join3(repoDir, rel))) {
+          hit = rel;
+          break;
+        }
+      }
+      if (hit) break;
+      if (cur === "") break;
+    }
+    if (!hit) return "python3";
+    found.add(hit);
+  }
+  if (found.size === 1) return [...found][0];
   return "python3";
 }
 async function packageDirFor(repoDir, testFile) {
@@ -5789,7 +5811,7 @@ async function detectRunnerPlan(repoDir, testFiles) {
   if (testFiles.length === 0) return [];
   const py = testFiles.filter((p) => p.toLowerCase().endsWith(".py"));
   if (py.length === testFiles.length) {
-    return [{ runner: "pytest", command: `${pythonCommand(repoDir)} -m pytest`, testFiles }];
+    return [{ runner: "pytest", command: `${pythonCommand(repoDir, py)} -m pytest`, testFiles }];
   }
   if (py.length > 0) return null;
   const groups = /* @__PURE__ */ new Map();

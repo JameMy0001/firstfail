@@ -580,6 +580,36 @@ describe('detect', () => {
     const dir = tempTree({ 'tests/test_a.py': '', '.venv/bin/python': '' });
     expect(await detectRunner(dir, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: '.venv/bin/python -m pytest' });
   });
+  it('uses a package-local virtualenv python when repo root has none', async () => {
+    const dir = tempTree({ 'services/api/tests/test_a.py': '', 'services/api/.venv/bin/python': '' });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py'])).toEqual({
+      runner: 'pytest',
+      command: 'services/api/.venv/bin/python -m pytest',
+    });
+  });
+  it('prefers repository-root virtualenv over package-local virtualenv', async () => {
+    const dir = tempTree({
+      'services/api/tests/test_a.py': '',
+      'services/api/.venv/bin/python': '',
+      '.venv/bin/python': '',
+    });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py'])).toEqual({
+      runner: 'pytest',
+      command: '.venv/bin/python -m pytest',
+    });
+  });
+  it('falls back to python3 when python test files resolve to different local venvs', async () => {
+    const dir = tempTree({
+      'services/api/tests/test_a.py': '',
+      'services/api/.venv/bin/python': '',
+      'services/worker/tests/test_b.py': '',
+      'services/worker/.venv/bin/python': '',
+    });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py', 'services/worker/tests/test_b.py'])).toEqual({
+      runner: 'pytest',
+      command: 'python3 -m pytest',
+    });
+  });
   it('returns null for mixed python and js test files', async () => {
     const dir = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }) });
     expect(await detectRunner(dir, ['test/a.test.ts', 'tests/test_b.py'])).toBeNull();

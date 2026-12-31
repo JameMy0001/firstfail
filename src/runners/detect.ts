@@ -307,10 +307,31 @@ function commandFor(runner: RunnerId, prefix: string): string {
 
 // Use a repository virtualenv when present so projects that install pytest only
 // into `.venv`/`venv` do not fall back to a system Python without pytest.
-function pythonCommand(repoDir: string): string {
-  for (const candidate of ['.venv/bin/python', '.venv/Scripts/python.exe', 'venv/bin/python', 'venv/Scripts/python.exe']) {
+// Prefer repo-root venv (existing behavior), then fall back to a venv found by
+// walking up from each test file's directory (monorepo package-local venv).
+function pythonCommand(repoDir: string, testFiles: string[] = []): string {
+  const candidates = ['.venv/bin/python', '.venv/Scripts/python.exe', 'venv/bin/python', 'venv/Scripts/python.exe'];
+  for (const candidate of candidates) {
     if (existsSync(join(repoDir, candidate))) return candidate;
   }
+  const found = new Set<string>();
+  for (const file of testFiles) {
+    const normalized = file.replace(/\\/g, '/');
+    let dir = dirname(normalized);
+    if (dir === '.' || dir === '/') dir = '';
+    let hit: string | null = null;
+    for (let cur: string | null = dir; cur !== null; cur = parentDir(cur)) {
+      for (const candidate of candidates) {
+        const rel = cur === '' ? candidate : `${cur}/${candidate}`;
+        if (existsSync(join(repoDir, rel))) { hit = rel; break; }
+      }
+      if (hit) break;
+      if (cur === '') break;
+    }
+    if (!hit) return 'python3';
+    found.add(hit);
+  }
+  if (found.size === 1) return [...found][0]!;
   return 'python3';
 }
 
@@ -343,7 +364,7 @@ export async function detectRunnerPlan(repoDir: string, testFiles: string[]): Pr
   if (testFiles.length === 0) return [];
   const py = testFiles.filter((p) => p.toLowerCase().endsWith('.py'));
   if (py.length === testFiles.length) {
-    return [{ runner: 'pytest', command: `${pythonCommand(repoDir)} -m pytest`, testFiles }];
+    return [{ runner: 'pytest', command: `${pythonCommand(repoDir, py)} -m pytest`, testFiles }];
   }
   if (py.length > 0) return null;
 
