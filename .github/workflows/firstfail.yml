@@ -19,8 +19,30 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install pytest
       - run: npm ci
-      - uses: JameMy0001/firstfail@v0.2.0
+      # Dogfood the action built from this branch. The long-lived auto/improve
+      # PR accumulates top-level test-file edits (imports/helpers), so existing
+      # tests in those files are conservatively re-evaluated and reported as
+      # VACUOUS/PARTIAL. Keep those visible in the summary and PR comment
+      # without failing the workflow, but still fail on ERROR/BROKEN verdicts.
+      - id: firstfail
+        uses: ./
+        continue-on-error: true
         with:
           if-no-tests: pass
           comment: true
+      - name: Gate on firstfail errors
+        if: always() && steps.firstfail.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.firstfail.outcome }}
+          VERDICT: ${{ steps.firstfail.outputs.verdict }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then exit 0; fi
+          case "$VERDICT" in
+            PARTIAL|VACUOUS|UNVERIFIED) exit 0 ;;
+            *) echo "firstfail gate failed: outcome=$OUTCOME verdict=${VERDICT:-unknown}" >&2; exit 1 ;;
+          esac

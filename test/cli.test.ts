@@ -100,6 +100,14 @@ describe('CLI', () => {
     expect(catchBlock).not.toContain("process.argv.includes('--json')");
   });
 
+  it('does not treat --json after -- as a format flag for parse errors', () => {
+    const res = run(projectRoot, ['check', '--bad', '--', '--json']);
+    expect(res.status).toBe(2);
+    expect(res.stdout.trim()).toBe('');
+    expect(res.stderr).toContain("Unknown option '--bad'");
+    expect(res.stderr).toContain('Usage:');
+  });
+
   it('reports unsupported --test-cmd clearly', () => {
     const dir = createRepo({
       'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
@@ -112,8 +120,103 @@ describe('CLI', () => {
     expect(JSON.parse(res.stdout)).toMatchObject({
       verdict: 'ERROR',
       exitCode: 2,
-      reason: 'unsupported test command "ava" (supported: vitest, jest, mocha, pytest)',
+      reason: 'unsupported test command "ava" (supported: vitest, jest, mocha, pytest, or node --test)',
     });
+  });
+
+  it('reports wrapper --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'npm test', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'unsupported test command "npm test" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)',
+    });
+  });
+
+  it('explains node script commands that include --test', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node script.js --test', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch('pass `node --test ...` directly');
+  });
+
+  it('rejects shell-operator --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node --test && echo hi', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch('shell operators');
+    expect(JSON.parse(res.stdout).reason).toMatch('single runner command');
+  });
+
+  it('rejects redirected --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node --test > out.txt', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch('shell operators');
+  });
+
+  it('rejects shell operators without surrounding spaces in --test-cmd', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    for (const cmd of ['vitest run|cat', 'vitest run>out.txt', 'vitest run; echo hi', 'vitest run 2>/dev/null']) {
+      const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', cmd, '--json']);
+      expect(res.status, cmd).toBe(2);
+      expect(JSON.parse(res.stdout).reason, cmd).toMatch('shell operators');
+    }
+  });
+
+  it('rejects multiline --test-cmd clearly', () => {
+    const dir = createRepo({
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\n",
+    });
+    commitFiles(dir, {
+      'test/math.test.js': "import { it, expect } from 'vitest';\nit('adds', () => { expect(1 + 1).toBe(2); });\nit('adds more', () => { expect(2 + 2).toBe(4); });\n",
+    });
+    const res = run(dir, ['check', '--base', 'main~1', '--test-cmd', 'node --test\nrm -rf /', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+    });
+    expect(JSON.parse(res.stdout).reason).toMatch(/single line|newline|control character/i);
   });
 
   it('reports mixed Python/JS changed test files clearly', () => {
@@ -131,6 +234,18 @@ describe('CLI', () => {
       verdict: 'ERROR',
       exitCode: 2,
       reason: 'mixed Python and JS changed test files are not supported; run them separately',
+    });
+  });
+
+  it('rejects unexpected positional arguments after check', () => {
+    const dir = createRepo({ 'src/cart.js': 'export const x = 1;\n' });
+    commitFiles(dir, { 'src/cart.js': 'export const x = 2;\n' });
+    const res = run(dir, ['check', 'test/foo.test.js', '--json']);
+    expect(res.status).toBe(2);
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      verdict: 'ERROR',
+      exitCode: 2,
+      reason: 'unexpected argument: test/foo.test.js',
     });
   });
 

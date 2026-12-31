@@ -46,4 +46,24 @@ describe('action.yml', () => {
     const action = readFileSync(join(root, 'action.yml'), 'utf8');
     expect(action).toContain("changedCount=${changedCount:-0}");
   });
+
+  it('uses a random heredoc delimiter for the reason output', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('randomBytes(16)');
+    expect(action).toContain('reason<<$REASON_DELIM');
+    expect(action).not.toContain('reason<<__FIRSTFAIL_EOF__');
+  });
+
+  it('updates the marker comment instead of the last user comment', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).not.toContain('--edit-last');
+    expect(action).toContain('select((.body // "") | startswith("<!-- firstfail -->"))');
+    expect(action).toContain('--method PATCH');
+    expect(action).toContain('repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID');
+  });
+
+  it('tolerates null comment bodies when scanning for the marker', () => {
+    const action = readFileSync(join(root, 'action.yml'), 'utf8');
+    expect(action).toContain('select((.body // \"\") | startswith(\"<!-- firstfail -->\"))');
+  });
 });

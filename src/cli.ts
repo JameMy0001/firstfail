@@ -14,8 +14,8 @@ const USAGE = `Usage: firstfail check [options]
 Options:
   --base <ref>             Base git ref (default: origin/main, main, then master)
   --head <ref>             Head git ref (default: HEAD)
-  --test-cmd <cmd>         Runner-level test command (vitest, jest, mocha, pytest),
-                           optionally prefixed with KEY=VALUE environment overrides
+  --test-cmd <cmd>         Runner-level test command (vitest, jest, mocha, pytest, or node --test),
+                           not a wrapper like npm test; may be prefixed with KEY=VALUE
   --allow-import           Treat base import/load failures as proof
   --if-no-tests pass|fail  Exit behavior when no test files changed (default: fail)
   --timeout <ms>           Per-run timeout in milliseconds (default: 300000)
@@ -32,6 +32,8 @@ function wantsJson(argv: string[]): boolean {
   let format: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // Respect end-of-options marker, same as parseArgs.
+    if (a === '--') break;
     if (a === '--json') {
       jsonFlag = true;
       continue;
@@ -117,6 +119,10 @@ async function main(): Promise<void> {
   const format = normalizedFormat as OutputFormat;
   if (positionals[0] !== 'check') {
     argError(positionals.length === 0 ? 'missing command' : `unknown command: ${positionals[0]}`, format);
+    return;
+  }
+  if (positionals.length > 1) {
+    argError(`unexpected argument: ${positionals[1]}`, format);
     return;
   }
   const ifNoTestsRaw = (values['if-no-tests'] ?? 'fail').trim().toLowerCase();

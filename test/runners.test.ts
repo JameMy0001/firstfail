@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { parseJsReport, vitestAdapter, jestAdapter } from '../src/runners/js.js';
 import { parsePytestJunit, pytestAdapter } from '../src/runners/pytest.js';
 import { splitCommand, runnerFromCommand, detectRunner } from '../src/runners/detect.js';
+import { runTests } from '../src/exec.js';
 
 const jsJson = JSON.stringify({
   testResults: [
@@ -110,6 +111,54 @@ describe('parseJsReport', () => {
       ['cart body ok', 'RED'],
     ]);
   });
+  it('does not classify a frame from a similarly named file as a hook in this file', () => {
+    const dir = tempDir({
+      'cart.test.js': [
+        'function total(n) { return n * 10; }',
+        "describe('cart', () => {",
+        '  beforeEach(() => {',
+        '    expect(total(3)).toBe(180);',
+        '  });',
+        "  it('body fails', () => { expect(total(2)).toBe(180); });",
+        '});',
+      ].join('\n') + '\n',
+    });
+    const json = JSON.stringify({
+      testResults: [{
+        name: join(dir, 'cart.test.js'), status: 'failed', message: '',
+        assertionResults: [
+          { fullName: 'cart body fails', ancestorTitles: ['cart'], title: 'body fails', status: 'failed',
+            failureMessages: [`Error\n    at Object.<anonymous> (${join(dir, 'mycart.test.js')}:4:24)`] },
+        ],
+      }],
+    });
+    const report = parseJsReport(json, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart body fails', 'RED']]);
+  });
+  it('does not match a hook frame from the same basename in another directory', () => {
+    const dir = tempTree({
+      'packages/b/test/cart.test.js': [
+        'function total(n) { return n * 10; }',
+        "describe('cart', () => {",
+        '  beforeEach(() => {',
+        '    expect(total(3)).toBe(180);',
+        '  });',
+        "  it('body fails', () => { expect(total(2)).toBe(180); });",
+        '});',
+      ].join('\n') + '\n',
+    });
+    const json = JSON.stringify({
+      testResults: [{
+        name: join(dir, 'packages/b/test/cart.test.js'), status: 'failed', message: '',
+        assertionResults: [
+          { fullName: 'cart body fails', ancestorTitles: ['cart'], title: 'body fails', status: 'failed',
+            failureMessages: [`Error\n    at Object.<anonymous> (${join(dir, 'packages/a/test/cart.test.js')}:4:24)`] },
+        ],
+      }],
+    });
+    const report = parseJsReport(json, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([['cart body fails', 'RED']]);
+  });
 });
 
 describe('parsePytestJunit', () => {
@@ -129,6 +178,15 @@ describe('parsePytestJunit', () => {
       ['tests/test_cart.py', 'test_y'],
     ]);
   });
+  it('keeps the .py extension when deriving paths from file-like test names', () => {
+    const xml = '<testsuite><testcase classname="" name="tests.test_x.py"/><testcase classname="" name="test_y.py"/><testcase classname="" name="tests/test_z.py"/></testsuite>';
+    const report = parsePytestJunit(xml, '/repo');
+    expect(report.cases.map((c) => [c.file, c.name])).toEqual([
+      ['tests/test_x.py', 'tests.test_x.py'],
+      ['test_y.py', 'test_y.py'],
+      ['tests/test_z.py', 'tests/test_z.py'],
+    ]);
+  });
   it('synthesizes LOAD_ERROR file entries when pytest aborts on conftest', () => {
     const report = pytestAdapter.noReport?.({
       stderr: "ImportError while loading conftest '/repo/tests/conftest.py'.\nModuleNotFoundError: No module named 'src'",
@@ -136,6 +194,16 @@ describe('parsePytestJunit', () => {
     });
     expect(report?.fileErrors.map((e) => e.file)).toEqual(['tests/test_a.py']);
     expect(pytestAdapter.noReport?.({ stderr: 'unrecognized arguments: --nope', exitCode: 4, testFiles: ['tests/test_a.py'] })).toBeNull();
+  });
+  it('uses stdout when pytest collection failure has no stderr', () => {
+    const report = pytestAdapter.noReport?.({
+      stderr: '',
+      stdout: "ERROR collecting tests/test_a.py\nE   ModuleNotFoundError: No module named 'src'",
+      exitCode: 2,
+      testFiles: ['tests/test_a.py'],
+    });
+    expect(report?.fileErrors.map((e) => e.file)).toEqual(['tests/test_a.py']);
+    expect(report?.fileErrors[0]?.message).toContain('ERROR collecting');
   });
 });
 
@@ -180,6 +248,23 @@ describe('mocha adapter', () => {
     expect(report.cases[0].outcome.message).toBe('1 !== 2');
     expect(report.fileErrors).toEqual([{ file: 'test/boot.test.js', message: 'boot "before all" hook: setup exploded' }]);
   });
+  it('preserves duplicate test titles instead of dropping later cases', async () => {
+    const { parseMochaReport } = await import('../src/runners/mocha.js');
+    const report = parseMochaReport(JSON.stringify({
+      tests: [
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: {} },
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: { message: 'boom' } },
+      ],
+      pending: [],
+      failures: [
+        { fullTitle: 'cart same', file: '/repo/test/cart.test.js', err: { message: 'boom' } },
+      ],
+    }), '/repo');
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.js', 'cart same', 'PASS'],
+      ['test/cart.test.js', 'cart same', 'RED'],
+    ]);
+  });
   it('maps a missing report after a load error to file errors', async () => {
     const { mochaAdapter } = await import('../src/runners/mocha.js');
     const fallback = mochaAdapter.noReport?.({
@@ -192,6 +277,17 @@ describe('mocha adapter', () => {
     expect(fallback?.fileErrors[0].file).toBe('test/a.test.js');
     expect(fallback?.fileErrors[0].message).toContain('ERR_MODULE_NOT_FOUND');
     expect(mochaAdapter.noReport?.({ stderr: 'something else', exitCode: 1, testFiles: ['test/a.test.js'] })).toBeNull();
+  });
+  it('uses stdout when mocha load failure has no stderr', async () => {
+    const { mochaAdapter } = await import('../src/runners/mocha.js');
+    const fallback = mochaAdapter.noReport?.({
+      stderr: '',
+      stdout: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module './missing.js'\n    at import",
+      exitCode: 1,
+      testFiles: ['test/a.test.js'],
+    });
+    expect(fallback?.fileErrors.map((e) => e.file)).toEqual(['test/a.test.js']);
+    expect(fallback?.fileErrors[0]?.message).toContain('ERR_MODULE_NOT_FOUND');
   });
 });
 
@@ -218,10 +314,258 @@ describe('detect', () => {
   });
   it('splits quoted commands and identifies runners', () => {
     expect(splitCommand('npx vitest run --foo "bar baz"')).toEqual(['npx', 'vitest', 'run', '--foo', 'bar baz']);
+    expect(splitCommand('node --test /tmp/my\\ dir/a.test.mjs')).toEqual(['node', '--test', '/tmp/my dir/a.test.mjs']);
+    expect(splitCommand('pytest -k "a\\" b"')).toEqual(['pytest', '-k', 'a" b']);
+    expect(splitCommand('node C:\\repo\\test\\a.test.js')).toEqual(['node', 'C:\\repo\\test\\a.test.js']);
     expect(runnerFromCommand('pnpm exec vitest run')).toBe('vitest');
     expect(runnerFromCommand('npx jest')).toBe('jest');
     expect(runnerFromCommand('python3 -m pytest')).toBe('pytest');
     expect(runnerFromCommand('npm test')).toBeNull();
+  });
+
+  it('recognizes python and pytest command variants', () => {
+    expect(runnerFromCommand('python -m pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('python3.12 -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('py -3 -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('C:\\\\Python312\\\\python.exe -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('/usr/bin/pytest')).toBe('pytest');
+    expect(runnerFromCommand('pytest-3')).toBe('pytest');
+    expect(runnerFromCommand('pytest-3.12 -q')).toBe('pytest');
+    expect(runnerFromCommand('pytest-cov')).toBeNull();
+    expect(runnerFromCommand('env CI=1 npx vitest run')).toBe('vitest');
+    expect(runnerFromCommand('FOO=bar pnpm exec jest')).toBe('jest');
+    expect(runnerFromCommand('py.test -q')).toBe('pytest');
+    expect(runnerFromCommand('python -m py.test')).toBe('pytest');
+    expect(runnerFromCommand('py.test-3.12 -q')).toBe('pytest');
+    expect(runnerFromCommand('python3 -m pytest -k smoke')).toBe('pytest');
+
+    expect(runnerFromCommand('uv run pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('poetry run pytest')).toBe('pytest');
+    expect(runnerFromCommand('conda run -n myenv pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('conda run --name myenv python -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('conda run -n vitest pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('conda -n myenv run pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('poetry -C backend run pytest')).toBe('pytest');
+    expect(runnerFromCommand('poetry -n run pytest')).toBe('pytest');
+    expect(runnerFromCommand('uv run --with pytest pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('env -C backend pytest -q')).toBe('pytest');
+    expect(runnerFromCommand('pnpm -F pkg exec vitest run')).toBe('vitest');
+    expect(runnerFromCommand('yarn -C pkg jest')).toBe('jest');
+    expect(runnerFromCommand('python -W ignore -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python3 -X dev -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -q -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -x -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -B -m pytest')).toBe('pytest');
+    expect(runnerFromCommand('python -x script.py')).toBeNull();
+  });
+
+  it('recognizes node --test command shim suffix variants', () => {
+    expect(runnerFromCommand('node.cmd --test')).toBe('node-test');
+    expect(runnerFromCommand('node.ps1 --test')).toBe('node-test');
+    expect(runnerFromCommand('nodejs.exe --test')).toBe('node-test');
+    expect(runnerFromCommand('node20 --test')).toBe('node-test');
+    expect(runnerFromCommand('node-20 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('nodejs18 --test')).toBe('node-test');
+  });
+
+  it('recognizes node --test with value-taking node flags before --test', () => {
+    expect(runnerFromCommand('node --test-shard 1/2 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-concurrency 2 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-skip-pattern "slow" --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-timeout 5000 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-global-setup ./setup.mjs --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --require ./setup.cjs --test test/foo.cjs')).toBe('node-test');
+    expect(runnerFromCommand('node --import ./register.mjs --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --experimental-loader ts-node/esm --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --experimental-default-type module --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --disable-warning ExperimentalWarning --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --redirect-warnings warnings.log --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-coverage-exclude "dist/**" --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-coverage-include src --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test-coverage-lines 80 --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --env-file .env --test test/foo.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --env-file-if-exists .env.local --test test/foo.mjs')).toBe('node-test');
+    // env-assignment token whose basename looks like a runner must not be misdetected
+    expect(runnerFromCommand('PATH=/usr/bin/node --test test/foo.mjs')).toBeNull();
+    expect(runnerFromCommand('TOOL=/opt/vitest something')).toBeNull();
+  });
+
+  it('recognizes node --test commands', () => {
+    expect(runnerFromCommand('node --test')).toBe('node-test');
+    expect(runnerFromCommand('/usr/bin/node --test --test-reporter=junit')).toBe('node-test');
+    expect(runnerFromCommand('node --loader tsx --test')).toBe('node-test');
+    expect(runnerFromCommand('node --import tsx --test test/foo.test.ts')).toBe('node-test');
+    expect(runnerFromCommand('node.exe --test test/foo.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('NODE_OPTIONS=--trace-warnings node --test')).toBe('node-test');
+    expect(runnerFromCommand('env CI=1 node --test --test-reporter=spec')).toBe('node-test');
+    expect(runnerFromCommand('npx --no-install node --test')).toBe('node-test');
+  });
+
+  it('does not treat node script execution with --test flag as node --test runner', () => {
+    expect(runnerFromCommand('node script.js --test')).toBeNull();
+    expect(runnerFromCommand('node mytest.mjs --test --reporter=spec')).toBeNull();
+    expect(runnerFromCommand('node -e "console.log(1)" --test')).toBeNull();
+    expect(runnerFromCommand('node --eval "x()" --test')).toBeNull();
+    expect(runnerFromCommand('node -p "1" --test')).toBeNull();
+    expect(runnerFromCommand('node --loader tsx script.ts --test')).toBeNull();
+    expect(runnerFromCommand('node --experimental-strip-types script.ts --test')).toBeNull();
+    expect(runnerFromCommand('node -- --test')).toBeNull();
+    expect(runnerFromCommand('node -- script.mjs --test')).toBeNull();
+  });
+
+  it('does not treat node --check script mode as node --test', () => {
+    expect(runnerFromCommand('node -c script.js --test')).toBeNull();
+    expect(runnerFromCommand('node -c script.js')).toBeNull();
+    expect(runnerFromCommand('node --check script.js --test')).toBeNull();
+    expect(runnerFromCommand('node -C production --test')).toBe('node-test');
+    expect(runnerFromCommand('node -C=production --test')).toBe('node-test');
+    expect(runnerFromCommand('node -C production script.js')).toBeNull();
+    expect(runnerFromCommand('node -C production vitest.mjs')).toBe('vitest');
+  });
+
+  it('does not confuse node --test with runner names inside file paths', () => {
+    expect(runnerFromCommand('node --test test/cart.vitest.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.mocha.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.jest.test.mjs')).toBe('node-test');
+    expect(runnerFromCommand('node --test test/cart.pytest.test.mjs')).toBe('node-test');
+  });
+
+  it('does not confuse runner names inside file path arguments', () => {
+    expect(runnerFromCommand('npx jest --runTestsByPath test/vitest-migration.test.ts')).toBe('jest');
+    expect(runnerFromCommand('pnpm exec mocha test/jest-helper.test.js')).toBe('mocha');
+    expect(runnerFromCommand('npx vitest run test/jest-compat.test.ts')).toBe('vitest');
+  });
+
+  it('does not misidentify runner names passed as options or positional arguments', () => {
+    expect(runnerFromCommand('pytest -k vitest')).toBe('pytest');
+    expect(runnerFromCommand('pytest -k jest')).toBe('pytest');
+    expect(runnerFromCommand('pytest -k mocha')).toBe('pytest');
+    expect(runnerFromCommand('pytest tests/vitest')).toBe('pytest');
+    expect(runnerFromCommand('python3 -m pytest -k vitest')).toBe('pytest');
+    expect(runnerFromCommand('jest -t vitest')).toBe('jest');
+    expect(runnerFromCommand('mocha -g vitest')).toBe('mocha');
+    expect(runnerFromCommand('node --test --test-name-pattern vitest')).toBe('node-test');
+  });
+
+  it('parses node --test junit output', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="passes" time="0.001" classname="test" file="${join(dir, 'a.test.mjs')}"/>
+	<testcase name="fails" time="0.001" classname="test" file="${join(dir, 'a.test.mjs')}">
+		<failure type="testCodeFailure" message="boom">boom</failure>
+	</testcase>
+	<testcase name="skipped" time="0.000" classname="test" file="${join(dir, 'a.test.mjs')}">
+		<skipped type="skipped" message="true"/>
+	</testcase>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir);
+    expect(report.cases.map((c) => [c.name, c.outcome.kind])).toEqual([
+      ['passes', 'PASS'],
+      ['fails', 'RED'],
+      ['skipped', 'SKIP'],
+    ]);
+    expect(report.cases[1].outcome.message).toContain('boom');
+  });
+
+  it('attributes node --test junit cases to the only test file when file attribute is missing', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="passes" time="0.001" classname="test"/>
+	<testcase name="fails" time="0.001" classname="test">
+		<failure type="testCodeFailure" message="boom">boom</failure>
+	</testcase>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir, ['test/cart.test.mjs']);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'passes', 'PASS'],
+      ['test/cart.test.mjs', 'fails', 'RED'],
+    ]);
+  });
+
+  it('parses nested node --test suites into describe-qualified names', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="top level" time="0.001" classname="test" file="${join(dir, 'test/cart.test.mjs')}"/>
+	<testsuite name="Cart" time="0.002" tests="2">
+		<testcase name="pays" time="0.001" classname="Cart" file="${join(dir, 'test/cart.test.mjs')}"/>
+		<testsuite name="inner suite" time="0.001" tests="1">
+			<testcase name="fails" time="0.001" classname="Cart.inner suite" file="${join(dir, 'test/cart.test.mjs')}">
+				<failure type="testCodeFailure" message="boom">boom</failure>
+			</testcase>
+		</testsuite>
+	</testsuite>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'top level', 'PASS'],
+      ['test/cart.test.mjs', 'Cart pays', 'PASS'],
+      ['test/cart.test.mjs', 'Cart inner suite fails', 'RED'],
+    ]);
+  });
+
+  it('qualifies nested node --test cases when file attributes are missing', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const dir = tempDir({});
+    const reportPath = join(dir, 'node-report.xml');
+    writeFileSync(reportPath, `<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="suite one" tests="1">
+		<testcase name="direct case" time="0.001" classname="test"/>
+		<testsuite name="inner suite" tests="1">
+			<testcase name="deep case" time="0.001" classname="test"/>
+		</testsuite>
+	</testsuite>
+</testsuites>`);
+    const report = await nodeTestAdapter.parseReport(reportPath, dir, ['test/cart.test.mjs']);
+    expect(report.cases.map((c) => [c.file, c.name, c.outcome.kind])).toEqual([
+      ['test/cart.test.mjs', 'suite one direct case', 'PASS'],
+      ['test/cart.test.mjs', 'suite one inner suite deep case', 'PASS'],
+    ]);
+  });
+
+  it('builds node --test args with junit reporter', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    expect(nodeTestAdapter.buildArgs(['test/a.test.mjs'], '/tmp/r.xml')).toEqual([
+      '--test-reporter=junit',
+      '--test-reporter-destination=/tmp/r.xml',
+      'test/a.test.mjs',
+    ]);
+  });
+
+  it('reports node --test module load failures as file errors', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const report = nodeTestAdapter.noReport?.({
+      stderr: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/test/nope.mjs' imported from /repo/test/broken.test.mjs",
+      exitCode: 1,
+      testFiles: ['test/broken.test.mjs'],
+    });
+    expect(report).not.toBeNull();
+    expect(report?.cases).toEqual([]);
+    expect(report?.fileErrors).toEqual([
+      { file: 'test/broken.test.mjs', message: expect.stringContaining('ERR_MODULE_NOT_FOUND') },
+    ]);
+  });
+
+  it('uses stdout when node --test load failure has no stderr', async () => {
+    const { nodeTestAdapter } = await import('../src/runners/node-test.js');
+    const report = nodeTestAdapter.noReport?.({
+      stderr: '',
+      stdout: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/test/nope.mjs'",
+      exitCode: 1,
+      testFiles: ['test/broken.test.mjs'],
+    });
+    expect(report?.fileErrors).toEqual([
+      { file: 'test/broken.test.mjs', message: expect.stringContaining('ERR_MODULE_NOT_FOUND') },
+    ]);
   });
   it('detects runner and package manager', async () => {
     const a = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }), 'pnpm-lock.yaml': '' });
@@ -232,8 +576,111 @@ describe('detect', () => {
     expect(await detectRunner(c, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: 'python3 -m pytest' });
     expect(await detectRunner(c, ['src/cart.test.ts'])).toBeNull();
   });
+  it('uses a repository virtualenv python for pytest detection', async () => {
+    const dir = tempTree({ 'tests/test_a.py': '', '.venv/bin/python': '' });
+    expect(await detectRunner(dir, ['tests/test_a.py'])).toEqual({ runner: 'pytest', command: '.venv/bin/python -m pytest' });
+  });
+  it('uses a package-local virtualenv python when repo root has none', async () => {
+    const dir = tempTree({ 'services/api/tests/test_a.py': '', 'services/api/.venv/bin/python': '' });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py'])).toEqual({
+      runner: 'pytest',
+      command: 'services/api/.venv/bin/python -m pytest',
+    });
+  });
+  it('prefers repository-root virtualenv over package-local virtualenv', async () => {
+    const dir = tempTree({
+      'services/api/tests/test_a.py': '',
+      'services/api/.venv/bin/python': '',
+      '.venv/bin/python': '',
+    });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py'])).toEqual({
+      runner: 'pytest',
+      command: '.venv/bin/python -m pytest',
+    });
+  });
+  it('falls back to python3 when python test files resolve to different local venvs', async () => {
+    const dir = tempTree({
+      'services/api/tests/test_a.py': '',
+      'services/api/.venv/bin/python': '',
+      'services/worker/tests/test_b.py': '',
+      'services/worker/.venv/bin/python': '',
+    });
+    expect(await detectRunner(dir, ['services/api/tests/test_a.py', 'services/worker/tests/test_b.py'])).toEqual({
+      runner: 'pytest',
+      command: 'python3 -m pytest',
+    });
+  });
   it('returns null for mixed python and js test files', async () => {
     const dir = tempDir({ 'package.json': JSON.stringify({ devDependencies: { vitest: '^3.0.0' } }) });
     expect(await detectRunner(dir, ['test/a.test.ts', 'tests/test_b.py'])).toBeNull();
+  });
+});
+
+describe('runTests infra errors', () => {
+  it('includes stdout in infra error when no report is written', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'firstfail-exec-'));
+    writeFileSync(join(dir, 'boom.mjs'), "console.log('boom-out'); process.exit(2);\n");
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} boom.mjs`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: [],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.infraError).toContain('without writing a report');
+    expect(result.infraError).toContain('boom-out');
+    expect(result.report.cases).toEqual([]);
+  });
+
+  it('returns infra error when adapter noReport throws', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ff-noreport-throw-'));
+    const script = join(dir, 'boom.mjs');
+    writeFileSync(script, 'process.exit(2);\n');
+    const result = await runTests({
+      command: `${process.execPath} ${script}`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; }, noReport() { throw new Error('boom-noReport'); } } as any,
+      testFiles: ['test/a.test.ts'],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    expect(result.infraError).toContain('boom-noReport');
+    expect(result.report.cases).toEqual([]);
+  });
+
+  it('reports a clean message when runner is killed by signal without a report', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'firstfail-exec-'));
+    writeFileSync(join(dir, 'signal.mjs'), "process.kill(process.pid, 'SIGTERM'); setInterval(() => {}, 1000);\n");
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} signal.mjs`,
+      adapter: { id: 'vitest', buildArgs: () => [], async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: [],
+      cwd: dir,
+      reportPath: join(dir, 'missing.json'),
+      timeoutMs: 5000,
+    });
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.infraError).toContain('without writing a report');
+    expect(result.infraError).toContain('signal SIGTERM');
+    expect(result.infraError).not.toContain('code null');
+    expect(result.report.cases).toEqual([]);
+  });
+
+  it('returns infra error when adapter buildArgs throws', async () => {
+    const { runTests } = await import('../src/exec.js');
+    const result = await runTests({
+      command: `${process.execPath} -e ""`,
+      adapter: { id: 'vitest', buildArgs: () => { throw new Error('boom-build'); }, async parseReport() { return { cases: [], fileErrors: [] }; } } as any,
+      testFiles: ['test/a.test.ts'],
+      cwd: process.cwd(),
+      reportPath: join(process.cwd(), 'missing.json'),
+      timeoutMs: 5000,
+    });
+    expect(result.infraError).toContain('boom-build');
+    expect(result.report.cases).toEqual([]);
   });
 });

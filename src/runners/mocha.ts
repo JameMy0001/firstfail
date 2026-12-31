@@ -33,7 +33,9 @@ export function parseMochaReport(jsonText: string, repoDir: string): RunnerRepor
   const data = JSON.parse(jsonText) as MochaReport;
   const cases: CaseResult[] = [];
   const fileErrors: FileError[] = [];
-  const seen = new Set<string>();
+  // Deduplicate only synthetic hook-failure cases. Real tests may share a title
+  // (Mocha allows duplicates); keep every one so duplicate-name guards work.
+  const seenHooks = new Set<string>();
   const pending = new Set(
     (data.pending ?? []).map((p) => `${relPath(p.file ?? '', repoDir)}\0${p.fullTitle ?? p.title ?? ''}`),
   );
@@ -50,8 +52,8 @@ export function parseMochaReport(jsonText: string, repoDir: string): RunnerRepor
     if (subject !== undefined && subject !== '') {
       const name = suite ? `${suite} ${subject}` : subject;
       const key = `${file}\0${name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seenHooks.has(key)) continue;
+      seenHooks.add(key);
       cases.push({ file, name, outcome: { kind: 'LOAD_ERROR', message } });
     } else if (!fileErrors.some((e) => e.file === file)) {
       fileErrors.push({ file, message: `${full}: ${message}` });
@@ -62,8 +64,6 @@ export function parseMochaReport(jsonText: string, repoDir: string): RunnerRepor
     const file = relPath(t.file ?? '', repoDir);
     const name = t.fullTitle ?? t.title ?? '';
     const key = `${file}\0${name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     if (errText(t.err) !== '') {
       cases.push({ file, name, outcome: { kind: 'RED', message: errText(t.err) } });
     } else if (pending.has(key)) {
@@ -79,10 +79,11 @@ export const mochaAdapter: RunnerAdapter = {
   id: 'mocha',
   buildArgs: (testFiles, reportPath) => [...testFiles, '--reporter', 'json', '--reporter-option', `output=${reportPath}`],
   parseReport: async (reportPath, repoDir) => parseMochaReport(await readFile(reportPath, 'utf8'), repoDir),
-  noReport: ({ stderr, testFiles }) => {
+  noReport: ({ stderr, stdout, testFiles }) => {
     // A module load or syntax error aborts mocha before it writes a JSON report.
-    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(stderr)) return null;
-    const message = stderr.trim().slice(-1000) || 'mocha failed to load test files';
+    const detail = stderr.trim() || (stdout ?? '').trim();
+    if (!/Exception during run|Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|SyntaxError/i.test(detail)) return null;
+    const message = detail.slice(-1000) || 'mocha failed to load test files';
     return { cases: [], fileErrors: testFiles.map((file) => ({ file, message })) };
   },
 };

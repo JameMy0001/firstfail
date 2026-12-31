@@ -9,7 +9,7 @@ inputs:
     required: false
     default: ''
   test-cmd:
-    description: Runner-level test command (vitest, jest, mocha, or pytest).
+    description: Runner-level test command (vitest, jest, mocha, pytest, or node --test). Wrapper scripts like npm test are not supported. Shell operators/redirections (&&, ||, |, ;, >, 2>&1) and multiline commands are not supported. Leading KEY=VALUE env prefixes are supported.
     required: false
     default: ''
   allow-import:
@@ -89,10 +89,13 @@ runs:
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
         echo "version=$version" >> "$GITHUB_OUTPUT"
+        # Use a random delimiter so a reason containing a fixed delimiter line
+        # cannot truncate the multiline output or inject later GITHUB_OUTPUT keys.
+        REASON_DELIM="__FIRSTFAIL_EOF_$(node -e 'console.log(require("crypto").randomBytes(16).toString("hex"))')"
         {
-          echo "reason<<__FIRSTFAIL_EOF__"
+          echo "reason<<$REASON_DELIM"
           echo "$reason"
-          echo "__FIRSTFAIL_EOF__"
+          echo "$REASON_DELIM"
         } >> "$GITHUB_OUTPUT"
         echo "schema-version=$schemaVersion" >> "$GITHUB_OUTPUT"
         echo "changed-count=$changedCount" >> "$GITHUB_OUTPUT"
@@ -153,8 +156,14 @@ runs:
       run: |
         OUT="$RUNNER_TEMP/firstfail"
         test -f "$OUT/comment.md" || exit 0
-        gh pr comment "$PR_NUMBER" --edit-last --body-file "$OUT/comment.md" \
-          || gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
+        COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+          --jq '.[] | select((.body // "") | startswith("<!-- firstfail -->")) | .id' | tail -n 1)
+        if [ -n "$COMMENT_ID" ]; then
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" \
+            -F body=@"$OUT/comment.md" >/dev/null
+        else
+          gh pr comment "$PR_NUMBER" --body-file "$OUT/comment.md"
+        fi
     - if: ${{ steps.run.outputs.exit-code != '0' }}
       shell: bash
       env:

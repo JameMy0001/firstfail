@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import {
   addWorktree,
   addedLines,
@@ -15,7 +15,7 @@ import {
 import { isTestFile, isTestSupportFile } from './files.js';
 import { identifyChangedCases } from './changed.js';
 import { adapters } from './runners/index.js';
-import { detectRunnerPlan, runnerFromCommand } from './runners/detect.js';
+import { detectRunnerPlan, runnerFromCommand, splitCommand } from './runners/detect.js';
 import { aggregateVerdict, classifyCase } from './verdict.js';
 import { killActiveChildren, runTests } from './exec.js';
 import type { CaseVerdict, OutcomeKind, RunnerReport, TestStatus, Verdict, VerdictResult } from './types.js';
@@ -48,6 +48,60 @@ function resolveOutcome(report: RunnerReport, file: string, name: string, side: 
   return 'MISSING';
 }
 
+// First unquoted shell metacharacter/operator in a command string. Catches
+// both whitespace-separated (`cmd > out`) and attached (`cmd >out`, `cmd|cat`)
+// forms, while ignoring quoted values like `--test-name-pattern "foo|bar"`.
+function findShellOperator(cmd: string): string | null {
+  let quote: string | null = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!;
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (next === '"' || next === '\\')) { i++; continue; }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === '\\' && next !== undefined && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (';|&><'.includes(ch)) {
+      return next !== undefined && ';|&><'.includes(next) ? ch + next : ch;
+    }
+  }
+  return null;
+}
+
+// Returns the quote character when a command string ends inside an unterminated
+// quote. Uses the same escape rules as splitCommand/findShellOperator.
+function findUnbalancedQuote(cmd: string): string | null {
+  let quote: string | null = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const ch = cmd[i]!;
+    const next = cmd[i + 1];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '\\' && (next === '"' || next === '\\')) { i++; continue; }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (ch === '\\' && next !== undefined && (next === '"' || next === "'" || /[\s;|&><]/.test(next))) {
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+  }
+  return quote;
+}
+
 function reasonFor(cases: CaseVerdict[]): string {
   if (cases.length === 0) return 'no changed test cases';
   const counts = new Map<TestStatus, number>();
@@ -59,7 +113,9 @@ function reasonFor(cases: CaseVerdict[]): string {
 }
 
 export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
-  const cwd = opts.cwd.trim() || opts.cwd;
+  // Resolve to an absolute path so relative --cwd values (e.g. `.`) still produce
+  // valid symlinks and worktree paths.
+  const cwd = resolve(opts.cwd.trim() || '.');
   const baseArg = opts.base?.trim() || undefined;
   const headArg = opts.head?.trim() || undefined;
   const testCmdArg = opts.testCmd?.trim() || undefined;
@@ -106,9 +162,72 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
     }
     let runs: PlannedRun[];
     if (testCmdArg) {
+      if (/[\r\n]/.test(testCmdArg)) {
+        return fail(`unsupported test command "${testCmdArg}" (command must be a single line; pass a single runner command)`);
+      }
+      const unbalancedQuote = findUnbalancedQuote(testCmdArg);
+      if (unbalancedQuote) {
+        return fail(`unsupported test command "${testCmdArg}" (unbalanced quote (${unbalancedQuote === '"' ? 'double' : 'single'}); pass a single runner command)`);
+      }
+      const shellOp = findShellOperator(testCmdArg);
+      if (shellOp) {
+        return fail(`unsupported test command "${testCmdArg}" (shell operators/redirections like "${shellOp}" are not supported; pass a single runner command)`);
+      }
       const runner = runnerFromCommand(testCmdArg);
       if (!runner) {
-        return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest)`);
+        const tokens = splitCommand(testCmdArg);
+        let envPrefix = 0;
+        while (envPrefix < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[envPrefix])) envPrefix++;
+        let cmdStart = envPrefix;
+        const first = (tokens[cmdStart] ?? '').replace(/\\/g, '/').split('/').pop() ?? '';
+        if (first === 'env' || first === 'env.exe') {
+          cmdStart++;
+          while (cmdStart < tokens.length) {
+            const t = tokens[cmdStart] ?? '';
+            if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) { cmdStart++; continue; }
+            if (t === '--') { cmdStart++; break; }
+            if (t.startsWith('-')) {
+              const takesValue = /^-(?:u|S|C)$/.test(t) || /^--(?:unset|split-string|chdir|argv0)$/.test(t);
+              cmdStart++;
+              if (takesValue && !t.includes('=')) cmdStart++;
+              continue;
+            }
+            break;
+          }
+        }
+        const cmdForWrapper = tokens.slice(cmdStart).join(' ');
+        const wrapper = /^(?:npm|pnpm|yarn|make|just)(?:\s|$)|^bun\s+run(?:-script)?(?:\s|$)/.test(cmdForWrapper);
+        if (wrapper) {
+          return fail(`unsupported test command "${testCmdArg}" (pass the runner itself, e.g. vitest, jest, mocha, pytest, or node --test; wrapper scripts like npm test are not supported)`);
+        }
+        if (/^bun\s+test(?:\s|$)/.test(cmdForWrapper)) {
+          return fail(`unsupported test command "${testCmdArg}" (bun test is not a supported runner; pass vitest, jest, mocha, pytest, or node --test directly)`);
+        }
+        const nodeLike = tokens.some((t) => /^(?:node|nodejs)(?:\.(?:exe|cmd|ps1|js|mjs|cjs))?$/.test(t.replace(/\\/g, '/').split('/').pop() ?? t));
+        const hasTestFlag = tokens.some((t) => t === '--test' || t.startsWith('--test='));
+        if (nodeLike && hasTestFlag) {
+          return fail(`unsupported test command "${testCmdArg}" (to use the node test runner, pass \`node --test ...\` directly; \`--test\` as a script argument is not supported as a firstfail runner command)`);
+        }
+        return fail(`unsupported test command "${testCmdArg}" (supported: vitest, jest, mocha, pytest, or node --test)`);
+      }
+      // The runner appends the changed test files itself. An explicit path in
+      // the command would run the same file twice and report duplicate cases.
+      // Compare resolved paths so absolute repo paths and normalized relative
+      // forms (e.g. `test/../test/cart.test.js`) are rejected too.
+      // Also reject pytest node ids that target a changed file (file::test_name).
+      const cmdTokens = splitCommand(testCmdArg);
+      const norm = (s: string): string => s.replace(/\\/g, '/');
+      const repoTestAbs = testPaths.map((p) => resolve(cwd, norm(p)));
+      const explicitTestFile = cmdTokens.some((t) => {
+        const n = norm(t);
+        if (n === '') return false;
+        const candidates = [n];
+        const nodeIdIdx = n.indexOf('::');
+        if (nodeIdIdx > 0) candidates.push(n.slice(0, nodeIdIdx));
+        return candidates.some((c) => repoTestAbs.includes(resolve(cwd, c)));
+      });
+      if (explicitTestFile) {
+        return fail(`unsupported test command "${testCmdArg}" (do not pass explicit test files; firstfail appends the changed test files automatically)`);
       }
       runs = [{ runner, command: testCmdArg, cwd: '', testFiles: testPaths }];
     } else {
@@ -118,10 +237,19 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         if (py.length > 0 && py.length < testPaths.length) {
           return fail('mixed Python and JS changed test files are not supported; run them separately');
         }
-        return fail('cannot determine a supported test command (vitest, jest, mocha, pytest); pass --test-cmd');
+        return fail('cannot determine a supported JS test runner (vitest, jest, or mocha) from package.json; pass --test-cmd');
       }
       runs = plan.map((p) => ({ runner: p.runner, command: p.command, cwd: p.cwd ?? '', testFiles: p.testFiles }));
     }
+
+    // Node 20/22's JUnit reporter omits the `file` attribute on test cases, so a
+    // multi-file run cannot attribute cases to files. Run each file separately;
+    // the adapter then knows every case belongs to that single file.
+    runs = runs.flatMap((r) =>
+      r.runner === 'node-test' && r.testFiles.length > 1
+        ? r.testFiles.map((f) => ({ ...r, testFiles: [f] }))
+        : [r],
+    );
 
     const tempRoot = mkdtempSync(join(tmpdir(), 'firstfail-'));
     const baseDir = join(tempRoot, 'base');
@@ -201,6 +329,13 @@ export async function runCheck(opts: CheckOptions): Promise<VerdictResult> {
         runner: runnerId, testFiles, addedLines: adds, headContents, headReport: headRun.report,
       });
       if (ambiguous.length > 0) return fail(ambiguous.join('; '));
+      for (const seed of seeds) {
+        const countIn = (report: RunnerReport) =>
+          report.cases.filter((c) => c.file === seed.file && c.name === seed.name).length;
+        if (countIn(baseRun.report) > 1 || countIn(headRun.report) > 1) {
+          return fail(`duplicate reported test case "${seed.name}" in ${seed.file} cannot be attributed uniquely`);
+        }
+      }
 
       const cases: CaseVerdict[] = seeds.map((seed) => {
         const base = resolveOutcome(baseRun.report, seed.file, seed.name, 'base');
